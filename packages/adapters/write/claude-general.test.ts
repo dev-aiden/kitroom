@@ -115,3 +115,38 @@ test("values in shapes Kitroom does not read are kept; bad input is rejected", a
   await unmanageGeneral(ctx);
   assert.equal(await readManagedGeneral(ctx), null);
 });
+
+test("status line: imported as is, a new or changed command is listed in the preview, odd shapes are kept", async () => {
+  // Written in another key order: import → apply changes nothing.
+  await put(settings, `{"statusLine":{"command":"~/.claude/statusline.sh","padding":0,"type":"command"},"theme":"dark"}\n`);
+  assert.deepEqual(await importGeneral(ctx), { statusLine: { command: "~/.claude/statusline.sh", padding: 0 } });
+  assert.deepEqual(await pending(), []);
+
+  await saveManagedGeneral(ctx, { statusLine: { command: "  jq -r '.model.display_name'  ", refreshInterval: 5 } });
+  const set = await preview(ctx, runners);
+  assert.deepEqual(JSON.parse(set.changes[0]!.after!), {
+    statusLine: { type: "command", command: "jq -r '.model.display_name'", refreshInterval: 5 },
+    theme: "dark",
+  });
+  assert.deepEqual(set.warnings, [{ kind: "hook-commands", commands: [{ event: "statusLine", command: "jq -r '.model.display_name'" }], project: false }]);
+  await apply(ctx, set, runners);
+
+  // Only padding changes: same command, no warning.
+  await saveManagedGeneral(ctx, { statusLine: { command: "jq -r '.model.display_name'", refreshInterval: 5, padding: 2 } });
+  assert.deepEqual((await preview(ctx, runners)).warnings, []);
+
+  // An empty command removes the key.
+  await saveManagedGeneral(ctx, { statusLine: { command: " " } });
+  assert.deepEqual(JSON.parse((await pending())[0]!.after!), { theme: "dark" });
+
+  await assert.rejects(saveManagedGeneral(ctx, { statusLine: { command: "x", padding: -1 } }), /padding/);
+  await assert.rejects(saveManagedGeneral(ctx, { statusLine: { command: "x", refreshInterval: 0.5 } }), /refresh interval/);
+
+  // A status line with fields Kitroom does not know is not imported and not removed.
+  await unmanageGeneral(ctx);
+  const odd = `{"statusLine":{"type":"command","command":"x","future":true}}\n`;
+  await put(settings, odd);
+  assert.deepEqual(await importGeneral(ctx), {});
+  assert.deepEqual(await pending(), []);
+  assert.equal(await readFile(settings, "utf8"), odd);
+});

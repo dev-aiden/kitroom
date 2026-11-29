@@ -1,0 +1,11 @@
+{
+  "title": {
+    "en": "Model, folder and git branch",
+    "ko": "모델, 폴더, git 브랜치"
+  },
+  "summary": {
+    "en": "Shows the model, the current folder name and its git branch, e.g. [Opus] my-app (main). Needs jq and git.",
+    "ko": "모델, 지금 폴더 이름, git 브랜치를 보여 줍니다. 예: [Opus] my-app (main). jq와 git이 필요합니다."
+  },
+  "command": "input=$(cat); dir=$(printf '%s' \"$input\" | jq -r '.workspace.current_dir'); branch=$(git -C \"$dir\" branch --show-current 2>/dev/null); printf '[%s] %s%s' \"$(printf '%s' \"$input\" | jq -r '.model.display_name')\" \"${dir##*/}\" \"${branch:+ ($branch)}\""
+}

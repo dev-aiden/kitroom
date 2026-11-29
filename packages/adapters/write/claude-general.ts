@@ -1,9 +1,11 @@
 // General Claude Code settings.json values managed by Kitroom:
 //
-//   ~/.kitroom/source/claude-settings.json   { model, effortLevel, defaultMode, additionalDirectories, env }   (mode 0600)
+//   ~/.kitroom/source/claude-settings.json   { model, effortLevel, defaultMode, additionalDirectories, env, statusLine }   (mode 0600)
 //
-// Only these keys are managed. Keys that run commands (apiKeyHelper, statusLine,
-// ...) and every other setting are left as they are. `env` may hold secrets: it is
+// Only these keys are managed. `statusLine` is the one key that runs a command:
+// the preview lists a new or changed command (like hooks). Other keys that run
+// commands (apiKeyHelper, awsAuthRefresh, ...) and every other setting are left
+// as they are. `env` may hold secrets: it is
 // masked before reaching the renderer, and a masked value sent back keeps the
 // stored one (same as MCP servers).
 import { rm } from "node:fs/promises";
@@ -14,6 +16,7 @@ import {
   MASK,
   USER_ONLY_PERMISSION_MODES,
   type ClaudePermissionMode,
+  type ClaudeStatusLine,
   type ManagedClaudeSettings,
 } from "@kitroom/model";
 import { Reader } from "../shared/read-utils";
@@ -29,6 +32,25 @@ export function generalPath(ctx: PathContext): string {
   return join(forgePaths(ctx).source, "claude-settings.json");
 }
 
+const STATUS_LINE_KEYS = ["type", "command", "padding", "refreshInterval", "hideVimModeIndicator"];
+
+/**
+ * A settings.json `statusLine` Kitroom can show and write back exactly. Other
+ * shapes (other types, unknown fields) give undefined and are left untouched.
+ */
+export function statusLineFrom(v: unknown): ClaudeStatusLine | undefined {
+  if (!isObject(v) || v.type !== "command" || typeof v.command !== "string" || !v.command.trim()) return undefined;
+  if (Object.keys(v).some((k) => !STATUS_LINE_KEYS.includes(k))) return undefined;
+  if (v.padding !== undefined && !(Number.isInteger(v.padding) && (v.padding as number) >= 0)) return undefined;
+  if (v.refreshInterval !== undefined && !(typeof v.refreshInterval === "number" && v.refreshInterval >= 1)) return undefined;
+  if (v.hideVimModeIndicator !== undefined && typeof v.hideVimModeIndicator !== "boolean") return undefined;
+  const { type: _type, ...rest } = v;
+  return rest as unknown as ClaudeStatusLine;
+}
+
+/** The settings.json form of a status line. */
+export const statusLineJson = (s: ClaudeStatusLine) => ({ type: "command", ...s });
+
 /** Values of the managed keys found in a settings.json object. Unexpected shapes are left out (and kept untouched). */
 export function generalFrom(settings: Json): ManagedClaudeSettings {
   const perms = isObject(settings.permissions) ? settings.permissions : {};
@@ -39,13 +61,19 @@ export function generalFrom(settings: Json): ManagedClaudeSettings {
   const dirs = perms.additionalDirectories;
   if (Array.isArray(dirs) && dirs.every((d) => typeof d === "string")) out.additionalDirectories = dirs as string[];
   if (isObject(settings.env) && Object.values(settings.env).every((v) => typeof v === "string")) out.env = settings.env as Record<string, string>;
+  const statusLine = statusLineFrom(settings.statusLine);
+  if (statusLine) out.statusLine = statusLine;
   return out;
 }
 
 export async function readStoredGeneral(ctx: PathContext): Promise<ManagedClaudeSettings | null> {
   const r = new Reader();
   const data = await r.json(generalPath(ctx));
-  return isObject(data) ? generalFrom({ ...data, permissions: { defaultMode: data.defaultMode, additionalDirectories: data.additionalDirectories } }) : null;
+  return isObject(data) ? generalFrom({
+        ...data,
+        permissions: { defaultMode: data.defaultMode, additionalDirectories: data.additionalDirectories },
+        statusLine: isObject(data.statusLine) ? statusLineJson(data.statusLine as unknown as ClaudeStatusLine) : undefined,
+      }) : null;
 }
 
 async function writeStoredGeneral(ctx: PathContext, s: ManagedClaudeSettings): Promise<void> {
@@ -96,6 +124,29 @@ export async function saveManagedGeneral(ctx: PathContext, input: ManagedClaudeS
       } else env[name] = v;
     }
     if (Object.keys(env).length) out.env = env;
+  }
+  if (input.statusLine !== undefined && input.statusLine !== null) {
+    const sl = input.statusLine as unknown;
+    if (!isObject(sl)) throw new Error("statusLine must be an object");
+    const command = typeof sl.command === "string" ? sl.command.trim() : "";
+    if (command) {
+      const line: ClaudeStatusLine = { command };
+      if (sl.padding !== undefined && sl.padding !== null) {
+        if (!(Number.isInteger(sl.padding) && (sl.padding as number) >= 0)) throw new Error("Status line padding must be a whole number of 0 or more.");
+        line.padding = sl.padding as number;
+      }
+      if (sl.refreshInterval !== undefined && sl.refreshInterval !== null) {
+        if (!(typeof sl.refreshInterval === "number" && Number.isFinite(sl.refreshInterval) && sl.refreshInterval >= 1)) {
+          throw new Error("Status line refresh interval must be 1 second or more.");
+        }
+        line.refreshInterval = sl.refreshInterval;
+      }
+      if (sl.hideVimModeIndicator !== undefined && sl.hideVimModeIndicator !== null) {
+        if (typeof sl.hideVimModeIndicator !== "boolean") throw new Error("hideVimModeIndicator must be true or false");
+        line.hideVimModeIndicator = sl.hideVimModeIndicator;
+      }
+      out.statusLine = line;
+    }
   }
   await writeStoredGeneral(ctx, out);
   return maskGeneral(out);

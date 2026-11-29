@@ -25,6 +25,10 @@ function previewText(t: GalleryTemplate): string {
       return `${JSON.stringify(t.server, null, 2)}\n`;
     case "hook":
       return `${t.event}${t.matcher ? ` (${t.matcher})` : ""}${t.timeout ? `, timeout ${t.timeout}s` : ""}\n\n${t.command}\n`;
+    case "statusline": {
+      const extra = [t.statusLine.padding !== undefined && `padding ${t.statusLine.padding}`, t.statusLine.refreshInterval && `refresh ${t.statusLine.refreshInterval}s`].filter(Boolean);
+      return `${extra.length ? `${extra.join(", ")}\n\n` : ""}${t.statusLine.command}\n`;
+    }
     case "permissions":
       return (["allow", "ask", "deny"] as const)
         .filter((a) => t.permissions[a].length)

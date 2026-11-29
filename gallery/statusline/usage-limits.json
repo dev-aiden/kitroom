@@ -1,0 +1,11 @@
+{
+  "title": {
+    "en": "Subscription usage limits",
+    "ko": "구독 사용 한도"
+  },
+  "summary": {
+    "en": "Shows how much of the 5-hour and weekly limits of your Claude subscription is used, e.g. [Opus] 5h 12% · 7d 40%. Shows 0% until the first reply. Needs jq.",
+    "ko": "Claude 구독의 5시간·주간 한도를 얼마나 썼는지 보여 줍니다. 예: [Opus] 5h 12% · 7d 40%. 첫 응답 전에는 0%로 보입니다. jq가 필요합니다."
+  },
+  "command": "jq -r '\"[\\(.model.display_name)] 5h \\(.rate_limits.five_hour.used_percentage // 0 | floor)% · 7d \\(.rate_limits.seven_day.used_percentage // 0 | floor)%\"'"
+}

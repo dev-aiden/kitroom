@@ -7,6 +7,7 @@
 //   gallery/mcp/<name>.json    { title, summary, server }
 //   gallery/permissions/<id>.json  { title, summary, allow?, ask?, deny? } (Claude Code rules)
 //   gallery/hooks/<id>.json    { title, summary, event, matcher?, command, timeout? } (Claude Code hook)
+//   gallery/statusline/<id>.json  { title, summary, command, padding?, refreshInterval? } (Claude Code status line)
 //
 // Frontmatter is a flat list of `key: value` lines (no YAML features), so the
 // parser stays small and runs in the renderer without dependencies.
@@ -15,6 +16,7 @@ import {
   MANAGED_NAME,
   PERMISSION_ACTIONS,
   RESERVED_SKILL_NAMES,
+  type ClaudeStatusLine,
   type ManagedAgent,
   type ManagedMcpServer,
   type ManagedPermissions,
@@ -40,11 +42,12 @@ export type GalleryTemplate =
   | (TemplateMeta & { kind: "rule"; body: string })
   | (TemplateMeta & { kind: "mcp"; server: Omit<ManagedMcpServer, "targets" | "codexExtra"> })
   | (TemplateMeta & { kind: "permissions"; permissions: ManagedPermissions })
-  | (TemplateMeta & { kind: "hook"; event: string; matcher: string; command: string; timeout?: number });
+  | (TemplateMeta & { kind: "hook"; event: string; matcher: string; command: string; timeout?: number })
+  | (TemplateMeta & { kind: "statusline"; statusLine: ClaudeStatusLine });
 
 export type GalleryKind = GalleryTemplate["kind"];
 
-const FOLDER_KIND: Record<string, GalleryKind> = { agents: "agent", skills: "skill", rules: "rule", mcp: "mcp", permissions: "permissions", hooks: "hook" };
+const FOLDER_KIND: Record<string, GalleryKind> = { agents: "agent", skills: "skill", rules: "rule", mcp: "mcp", permissions: "permissions", hooks: "hook", statusline: "statusline" };
 
 /** `Tool` or `Tool(pattern)` (full checks against rulesync live in the adapters' tests). */
 const PERMISSION_RULE = /^[A-Za-z0-9_*-]+(\([\s\S]+\))?$/;
@@ -96,6 +99,25 @@ const stringRecord = (o: unknown, what: string): Record<string, string> | undefi
 
 /** Parses one template file. Throws with a short reason if it is malformed. */
 export function parseTemplate(kind: GalleryKind, id: string, text: string): GalleryTemplate {
+  if (kind === "statusline") {
+    const j = JSON.parse(text) as Record<string, unknown>;
+    const unknownKeys = Object.keys(j).filter((k) => !["title", "summary", "command", "padding", "refreshInterval"].includes(k));
+    if (unknownKeys.length) throw new Error(`unknown keys: ${unknownKeys.join(", ")}`);
+    if (typeof j.command !== "string" || !j.command.trim()) throw new Error("missing command");
+    if (j.padding !== undefined && !(Number.isInteger(j.padding) && (j.padding as number) >= 0)) throw new Error("padding must be a whole number of 0 or more");
+    if (j.refreshInterval !== undefined && !(typeof j.refreshInterval === "number" && j.refreshInterval >= 1)) throw new Error("refreshInterval must be 1 or more");
+    return {
+      kind,
+      id,
+      title: localized(j.title, "title"),
+      summary: localized(j.summary, "summary"),
+      statusLine: {
+        command: j.command,
+        ...(j.padding !== undefined ? { padding: j.padding as number } : {}),
+        ...(j.refreshInterval !== undefined ? { refreshInterval: j.refreshInterval as number } : {}),
+      },
+    };
+  }
   if (kind === "hook") {
     const j = JSON.parse(text) as Record<string, unknown>;
     const unknownKeys = Object.keys(j).filter((k) => !["title", "summary", "event", "matcher", "command", "timeout"].includes(k));

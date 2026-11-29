@@ -7,6 +7,7 @@ import {
   PERMISSION_ACTIONS,
   USER_ONLY_PERMISSION_MODES,
   type ClaudeHookGroup,
+  type ClaudeStatusLine,
   type ManagedClaudeSettings,
   type ManagedHooks,
   type ManagedPermissions,
@@ -96,11 +97,13 @@ const MODEL_SUGGESTIONS = ["sonnet", "opus", "haiku", "opusplan"];
 
 function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope; onDirty(dirty: boolean): void }) {
   const t = useT();
+  const lang = useLang();
   const [saved, setSaved] = useState<ManagedClaudeSettings | null | undefined>(undefined);
   const [draft, setDraft] = useState<ManagedClaudeSettings | null>(null);
   const [envRows, setEnvRows] = useState<[string, string][]>([]);
   const [savedRows, setSavedRows] = useState<[string, string][]>([]);
   const [dir, setDir] = useState("");
+  const [picking, setPicking] = useState(false);
 
   const show = (s: ManagedClaudeSettings | null) => {
     setSaved(s);
@@ -151,6 +154,13 @@ function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope;
   const set = <K extends keyof ManagedClaudeSettings>(k: K, v: ManagedClaudeSettings[K]) => setDraft({ ...draft, [k]: v });
   const dirs = draft.additionalDirectories ?? [];
   const risky = draft.defaultMode === "bypassPermissions" || draft.defaultMode === "dontAsk";
+  const status = draft.statusLine;
+  const setStatus = (patch: Partial<ClaudeStatusLine>) => {
+    const next = { ...(status ?? { command: "" }), ...patch };
+    for (const k of Object.keys(next) as (keyof ClaudeStatusLine)[]) if (next[k] === undefined) delete next[k];
+    set("statusLine", next.command === "" && Object.keys(next).length === 1 ? undefined : next);
+  };
+  const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
@@ -247,6 +257,45 @@ function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope;
         </div>
       </Field>
 
+      <Field label={t("general.statusLine")} hint={t(scope === "project" ? "general.statusLineHintProject" : "general.statusLineHint")}>
+        <textarea
+          className="input h-20 font-mono text-xs"
+          value={status?.command ?? ""}
+          onChange={(e) => setStatus({ command: e.target.value })}
+          placeholder="~/.claude/statusline.sh"
+          spellCheck={false}
+        />
+        <div className="mt-1 flex items-center gap-3 text-xs text-neutral-400">
+          <label className="flex items-center gap-1.5">
+            {t("general.statusPadding")}
+            <input
+              type="number"
+              min={0}
+              step={1}
+              className="input w-16 text-xs"
+              value={status?.padding ?? ""}
+              onChange={(e) => setStatus({ padding: num(e.target.value) })}
+              disabled={!status?.command}
+            />
+          </label>
+          <label className="flex items-center gap-1.5">
+            {t("general.statusRefresh")}
+            <input
+              type="number"
+              min={1}
+              className="input w-16 text-xs"
+              value={status?.refreshInterval ?? ""}
+              onChange={(e) => setStatus({ refreshInterval: num(e.target.value) })}
+              placeholder="—"
+              disabled={!status?.command}
+            />
+          </label>
+          <button className="ml-auto text-sky-400 hover:text-sky-300" onClick={() => setPicking(true)}>
+            {t("general.statusTemplate")}
+          </button>
+        </div>
+      </Field>
+
       <p className="text-xs text-neutral-500">{t("general.notManagedKeys")}</p>
       <div className="flex gap-2">
         <button className="btn-primary" onClick={save} disabled={!dirty}>
@@ -257,6 +306,17 @@ function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope;
         </button>
         {dirty && <span className="self-center text-xs text-amber-400">{t("agents.unsaved")}</span>}
       </div>
+      {picking && (
+        <TemplatePicker
+          kind="statusline"
+          onPick={(tpl) => {
+            set("statusLine", { ...tpl.statusLine, ...(status?.hideVimModeIndicator !== undefined ? { hideVimModeIndicator: status.hideVimModeIndicator } : {}) });
+            setPicking(false);
+            flow.setNotice({ text: t("general.statusTemplateUsed", { title: tpl.title[lang] }) });
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </div>
   );
 }

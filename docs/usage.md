@@ -311,11 +311,13 @@ Choose `Start with my current settings` to import the current values, then edit:
 | Default permission mode (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) | `permissions.defaultMode` |
 | Extra folders Claude may work in | `permissions.additionalDirectories` |
 | Environment variables | `env` |
+| Status line: a command that draws the line under the prompt, with optional padding and refresh interval | `statusLine` |
 
 - An empty field removes the key, so Claude Code uses its default.
 - Environment variable values are hidden in the app; type a new value to replace one. In a project, `.claude/settings.json` is usually committed, so use `${VAR}` references instead of secrets; the preview warns about values written as-is.
 - `auto` and `bypassPermissions` only work in your global settings, so they cannot be chosen for a project. The preview warns when the mode becomes `bypassPermissions` or `dontAsk`.
-- Only these keys are managed. Every other setting, including ones that run commands (`apiKeyHelper`, `statusLine`, …), stays as it is.
+- Status line: type a command or use `Pick a template` (model and context usage, model / folder / git branch, subscription usage limits; they need `jq`). Claude Code passes session details as JSON on stdin. The preview lists a new or changed status line command with the hook commands, because Claude Code runs it on its own. In a project, everyone who trusts the folder runs it.
+- Only these keys are managed. Every other setting, including other ones that run commands (`apiKeyHelper`, …), stays as it is.
 
 #### Permissions
 

@@ -8,6 +8,7 @@
 - Overview shows commands and prompts for Claude Code and Codex.
 - Claude settings → Permissions: manage Claude Code's allow / ask / deny rules in `settings.json` (global and project), import the current ones, add rules from templates. Only the permission lists change; other settings and secrets (masked in the preview) are kept. Claude Code only for now.
 - Claude settings → General: model, effort, default permission mode, extra folders and environment variables in `settings.json` (env values masked; masked values keep the stored secret). Warns when the mode skips prompts or when env values go into a shared project file. Other keys, including ones that run commands, are left alone.
+- Claude settings → General → Status line: edit Claude Code's `statusLine` (command, padding, refresh interval) with templates (model and context usage, model / folder / git branch, subscription usage limits). A new or changed command is listed in the preview like hook commands.
 - Claude settings → Hooks: manage Claude Code hooks (PreToolUse, PostToolUse, Stop, …) in `settings.json`. Imported and written exactly as they are (no command rewriting); only command hooks are editable, other kinds are kept. The preview lists new or changed commands and warns when they go into a shared project file. Templates: Prettier formatting, block `rm -rf`, notify when done (macOS / Linux).
 
 ## [0.1.2]

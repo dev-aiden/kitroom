@@ -337,6 +337,18 @@ export interface ManagedClaudeSettings {
   additionalDirectories?: string[];
   /** May contain secrets. Masked before reaching the renderer. */
   env?: Record<string, string>;
+  /** statusLine (command type only). Claude Code runs the command on its own. */
+  statusLine?: ClaudeStatusLine;
+}
+
+/** settings.json `statusLine` as Kitroom reads it: `{ "type": "command", ... }`. */
+export interface ClaudeStatusLine {
+  command: string;
+  /** Extra horizontal spacing in characters. */
+  padding?: number;
+  /** Also re-run every N seconds (minimum 1). */
+  refreshInterval?: number;
+  hideVimModeIndicator?: boolean;
 }
 
 /** Masks a managed MCP server for display (same rules as maskMcpServer). */

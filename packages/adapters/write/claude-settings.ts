@@ -1,4 +1,4 @@
-// Claude Code settings.json, written by Kitroom for permissions and hooks.
+// Claude Code settings.json, written by Kitroom for permissions, hooks and general settings.
 //
 // Kitroom changes only the keys it manages (`permissions.allow/ask/deny`, `hooks`)
 // and leaves everything else as the user wrote it, formatting included. If the
@@ -6,7 +6,7 @@
 // is kept byte for byte.
 import { isDeepStrictEqual } from "node:util";
 import { PERMISSION_ACTIONS, type ManagedClaudeSettings } from "@kitroom/model";
-import { generalFrom } from "./claude-general";
+import { generalFrom, statusLineJson } from "./claude-general";
 
 type Json = Record<string, unknown>;
 
@@ -64,6 +64,7 @@ export function buildClaudeSettings(before: string | null, patch: ClaudeSettings
     put(next, "model", g.model, current.model);
     put(next, "effortLevel", g.effortLevel, current.effortLevel);
     put(next, "env", g.env, current.env);
+    put(next, "statusLine", g.statusLine && statusLineJson(g.statusLine), current.statusLine);
     const perms: Json = { ...(isObject(next.permissions) ? next.permissions : {}) };
     put(perms, "defaultMode", g.defaultMode, current.defaultMode);
     put(perms, "additionalDirectories", g.additionalDirectories, current.additionalDirectories);

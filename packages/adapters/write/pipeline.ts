@@ -36,7 +36,7 @@ import {
 } from "./claude-mcp";
 import { readManagedMcp, readManagedRule } from "./config-store";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
-import { literalEnvNames, readStoredGeneral } from "./claude-general";
+import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
 import { claudeSettingsPath, readManagedPermissions, removedPermissions } from "./permissions";
 import {
@@ -442,6 +442,11 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
         produced.add(settingsPath);
         if (permissions) removedRules = removedPermissions(before, after);
         if (hooks) newHookCommands = changedHookCommands(before === null ? {} : (JSON.parse(before) as { hooks?: unknown }).hooks, hooks);
+        // The status line command also runs on its own: listed with the hook commands.
+        const statusCommand = general?.statusLine?.command;
+        if (statusCommand && statusLineFrom(before === null ? undefined : (JSON.parse(before) as { statusLine?: unknown }).statusLine)?.command !== statusCommand) {
+          newHookCommands.push({ event: "statusLine", command: statusCommand });
+        }
         settingsChanged = before !== after;
         changes.push({
           path: settingsPath,

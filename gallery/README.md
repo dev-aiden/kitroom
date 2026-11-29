@@ -10,6 +10,7 @@ into the app at build time; the app never downloads templates.
 | `rules/` | `<id>.md` | a section appended to the top-level rules |
 | `mcp/` | `<name>.json` | an MCP server (`{ title, summary, server }`) |
 | `hooks/` | `<id>.json` | a Claude Code hook added to an event (`{ title, summary, event, matcher?, command, timeout? }`). Say in the summary what the command needs (jq, an OS). |
+| `statusline/` | `<id>.json` | a Claude Code status line (`{ title, summary, command, padding?, refreshInterval? }`). The command gets session details as JSON on stdin; say in the summary what it needs (jq). |
 | `permissions/` | `<id>.json` | Claude Code permission rules added to the lists (`{ title, summary, allow?, ask?, deny? }`, rules written as in settings.json, e.g. `Bash(rm -rf:*)`) |
 
 Every template needs `title.en`, `title.ko`, `summary.en` and `summary.ko`.

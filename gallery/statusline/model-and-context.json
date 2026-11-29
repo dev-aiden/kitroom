@@ -1,0 +1,11 @@
+{
+  "title": {
+    "en": "Model and context usage",
+    "ko": "모델과 컨텍스트 사용량"
+  },
+  "summary": {
+    "en": "Shows the model and how full the context window is, e.g. [Opus] 25% context. Needs jq.",
+    "ko": "모델과 컨텍스트 창을 얼마나 썼는지 보여 줍니다. 예: [Opus] 25% context. jq가 필요합니다."
+  },
+  "command": "jq -r '\"[\\(.model.display_name)] \\(.context_window.used_percentage // 0 | floor)% context\"'"
+}
