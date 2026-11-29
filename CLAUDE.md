@@ -47,7 +47,8 @@
 | 규칙 | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` | `CLAUDE.md`, `AGENTS.md` |
 | 권한 | `~/.claude/settings.json` (Claude Code만, Codex는 #49) | `.claude/settings.json` |
 | hooks | `~/.claude/settings.json`의 `hooks` (Claude Code만, Codex는 #50) | `.claude/settings.json` |
-| 일반 설정 | `~/.claude/settings.json`의 model·effortLevel·env·statusLine·permissions.defaultMode·additionalDirectories | `.claude/settings.json` |
+| 출력 스타일 | `~/.claude/output-styles/*.md` | `.claude/output-styles/*.md` |
+| 일반 설정 | `~/.claude/settings.json`의 model·effortLevel·outputStyle·env·statusLine·permissions.defaultMode·additionalDirectories | `.claude/settings.json` |
 | MCP | Claude: 공식 CLI `claude mcp add-json - -s user`/`remove` (`~/.claude.json` 직접 쓰기 금지), Codex: `config.toml`의 MCP 부분만 | `.mcp.json`(파일로 직접), `.codex/config.toml` |
 
 - claude.ai 동기화 스킬(`~/.claude/skills/synced`)은 쓰기 금지, 이름 `synced` 예약
@@ -87,11 +88,17 @@
 - 미리보기 경고 `hook-commands`: 새로 생기거나 바뀐 명령, 프로젝트면 팀원도 실행한다는 안내
 
 ### Claude Code 일반 설정 (`write/claude-general.ts`)
-- 관리 키는 `model`, `effortLevel`, `env`, `statusLine`, `permissions.defaultMode`, `permissions.additionalDirectories`만 (#22, #23). 다른 명령 실행 키(apiKeyHelper, awsAuthRefresh, otelHeadersHelper…)·managed 전용 키·나머지는 건드리지 않는다
+- 관리 키는 `model`, `effortLevel`, `outputStyle`, `env`, `statusLine`, `permissions.defaultMode`, `permissions.additionalDirectories`만 (#22, #23). 다른 명령 실행 키(apiKeyHelper, awsAuthRefresh, otelHeadersHelper…)·managed 전용 키·나머지는 건드리지 않는다
 - `statusLine`은 `type: "command"`이고 Kitroom이 아는 필드(command·padding·refreshInterval·hideVimModeIndicator)만 있을 때 관리한다(`statusLineFrom`). 다른 모양은 가져오지도 지우지도 않음. 새로 생기거나 바뀐 명령은 `hook-commands` 경고에 `statusLine`으로 함께 나온다. 템플릿은 `gallery/statusline/`
 - 원본 `source/claude-settings.json`(0600). `env`는 렌더러로 보낼 때 가리고, 가려진 값을 그대로 보내면 저장된 값 유지
 - 값이 비면 키를 지운다. 단 파일에 Kitroom이 읽지 않는 모양(예: 문자열이 아닌 env 값)으로 있으면 지우지 않는다
 - `auto`·`bypassPermissions`는 프로젝트 설정에서 무시되므로 프로젝트에서 저장 거부. 미리보기 경고: `permission-mode`(bypassPermissions·dontAsk), `project-settings-env`(프로젝트에 값이 그대로 들어가는 env)
+
+### Claude Code 출력 스타일 (`write/claude-output-styles.ts`) — rulesync를 쓰지 않음
+- rulesync(43.x)에는 Claude Code 출력 스타일이 없다. 파일 형식이 Claude 것 그대로라 변환도 필요 없다 (#24)
+- 원본 `source/claude-output-styles/<id>.md`에 파일을 그대로 저장하고 그대로 쓴다. 앱에서 저장할 때 필드가 같으면 저장된 글자 그대로 유지, frontmatter의 다른 키는 저장본에서 가져와 보존(렌더러 값 안 씀)
+- `output-styles` 폴더는 `writableRoots`(항목 파일). 관리 중단(원본 폴더 삭제) 후에는 이전에 쓴 파일을 지우지 않는다
+- 어떤 스타일을 쓸지는 일반 설정의 `outputStyle`
 
 ### 비밀값
 - MCP의 env·headers·인자·URL 쿼리는 렌더러로 보낼 때 가린다. 가려진 값을 그대로 저장하면 원래 값 유지

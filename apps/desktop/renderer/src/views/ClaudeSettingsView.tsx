@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  CLAUDE_BUILTIN_OUTPUT_STYLES,
   CLAUDE_EFFORT_LEVELS,
   CLAUDE_HOOK_EVENTS,
   CLAUDE_PERMISSION_MODES,
@@ -10,6 +11,7 @@ import {
   type ClaudeStatusLine,
   type ManagedClaudeSettings,
   type ManagedHooks,
+  type ManagedOutputStyle,
   type ManagedPermissions,
   type PermissionAction,
 } from "@kitroom/model";
@@ -22,16 +24,16 @@ import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 
 type Flow = ReturnType<typeof useApplyFlow>;
-type Section = "general" | "permissions" | "hooks";
-const SECTIONS: readonly Section[] = ["general", "permissions", "hooks"];
+type Section = "general" | "permissions" | "hooks" | "outputStyles";
+const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles"];
 
 /** Claude Code settings.json: general settings, permissions and hooks. */
 export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; shortPath(path: string): string }) {
   const t = useT();
   const flow = useApplyFlow(shortPath);
   const [section, setSection] = useState<Section>("general");
-  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false });
-  const anyDirty = dirty.general || dirty.permissions || dirty.hooks;
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false });
+  const anyDirty = Object.values(dirty).some(Boolean);
   const onDirty = useCallback((s: Section, d: boolean) => setDirty((x) => (x[s] === d ? x : { ...x, [s]: d })), []);
 
   return (
@@ -64,13 +66,16 @@ export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; sh
         </div>
         {flow.banners}
         <div className={section === "general" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-          <GeneralPanel flow={flow} scope={scope} onDirty={(d) => onDirty("general", d)} />
+          <GeneralPanel flow={flow} scope={scope} active={section === "general"} onDirty={(d) => onDirty("general", d)} />
         </div>
         <div className={section === "permissions" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <PermissionsPanel flow={flow} onDirty={(d) => onDirty("permissions", d)} />
         </div>
         <div className={section === "hooks" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <HooksPanel flow={flow} onDirty={(d) => onDirty("hooks", d)} />
+        </div>
+        <div className={section === "outputStyles" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <OutputStylesPanel flow={flow} active={section === "outputStyles"} onDirty={(d) => onDirty("outputStyles", d)} />
         </div>
       </section>
 
@@ -95,9 +100,18 @@ function NotManaged({ text, button, onStart }: { text: string; button: string; o
 
 const MODEL_SUGGESTIONS = ["sonnet", "opus", "haiku", "opusplan"];
 
-function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope; onDirty(dirty: boolean): void }) {
+function GeneralPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: WriteScope; active: boolean; onDirty(dirty: boolean): void }) {
   const t = useT();
   const lang = useLang();
+  // Style names for the output style suggestions (refreshed when the panel is shown).
+  const [styleNames, setStyleNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!active) return;
+    window.kitroom
+      .getOutputStyles()
+      .then((list) => setStyleNames((list ?? []).map((x) => x.name?.trim() || x.id)))
+      .catch(() => setStyleNames([]));
+  }, [active]);
   const [saved, setSaved] = useState<ManagedClaudeSettings | null | undefined>(undefined);
   const [draft, setDraft] = useState<ManagedClaudeSettings | null>(null);
   const [envRows, setEnvRows] = useState<[string, string][]>([]);
@@ -184,6 +198,21 @@ function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope;
           </select>
         </Field>
       </div>
+
+      <Field label={t("general.outputStyle")} hint={t("general.outputStyleHint")}>
+        <input
+          className="input font-mono"
+          list="kitroom-output-styles"
+          value={draft.outputStyle ?? ""}
+          onChange={(e) => set("outputStyle", e.target.value || undefined)}
+          placeholder={t("general.default")}
+        />
+        <datalist id="kitroom-output-styles">
+          {[...new Set([...CLAUDE_BUILTIN_OUTPUT_STYLES, ...styleNames])].map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+      </Field>
 
       <Field label={t("general.mode")} hint={t("general.modeHint")}>
         <select className="input" value={draft.defaultMode ?? ""} onChange={(e) => set("defaultMode", (e.target.value || undefined) as ManagedClaudeSettings["defaultMode"])}>
@@ -680,6 +709,173 @@ function EventCard({ event, groups, onChange }: { event: string; groups: ClaudeH
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// output styles
+
+const NEW_STYLE: ManagedOutputStyle = { id: "", keepCodingInstructions: true, body: "" };
+
+function OutputStylesPanel({ flow, active, onDirty }: { flow: Flow; active: boolean; onDirty(dirty: boolean): void }) {
+  const t = useT();
+  const lang = useLang();
+  const [list, setList] = useState<ManagedOutputStyle[] | null | undefined>(undefined);
+  /** Id of the style being edited; "" = a new one. */
+  const [selected, setSelected] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ManagedOutputStyle | null>(null);
+  const [picking, setPicking] = useState(false);
+
+  const original = list?.find((x) => x.id === selected) ?? (selected === "" ? NEW_STYLE : null);
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(original);
+  useEffect(() => onDirty(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = (all: ManagedOutputStyle[] | null, id: string | null) => {
+    setList(all);
+    const s = id === "" ? NEW_STYLE : all?.find((x) => x.id === id) ?? all?.[0] ?? null;
+    setSelected(s ? s.id : null);
+    setDraft(s);
+  };
+  const load = useCallback(async () => {
+    const all = await window.kitroom.getOutputStyles();
+    open(all, null);
+  }, []);
+
+  useEffect(() => {
+    if (active && list === undefined) load().catch((e) => flow.setError(errorText(e)));
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function pick(id: string) {
+    if (dirty && !confirm(t("agents.discard"))) return;
+    open(list ?? [], id);
+  }
+
+  async function startManaging() {
+    flow.setError(null);
+    try {
+      const r = await window.kitroom.importOutputStyles();
+      await load();
+      const skipped = r.skipped.map((x) => `${x.name} (${t(`outputStyles.reason.${x.reason}`)})`).join(", ");
+      flow.setNotice({
+        text: [r.added.length ? t("outputStyles.imported", { n: r.added.length }) : t("outputStyles.importedEmpty"), skipped ? t("outputStyles.skipped", { list: skipped }) : ""]
+          .filter(Boolean)
+          .join(" "),
+      });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
+  async function save() {
+    if (!draft) return;
+    flow.setError(null);
+    try {
+      const all = await window.kitroom.saveOutputStyle(draft, selected || undefined);
+      open(all, draft.id.trim());
+      flow.setNotice({ text: t("outputStyles.saved") });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
+  async function remove() {
+    if (!selected || !confirm(t("outputStyles.deleteConfirm", { name: selected }))) return;
+    open(await window.kitroom.deleteOutputStyle(selected), null);
+  }
+
+  async function stop() {
+    if (!confirm(t("outputStyles.unmanageConfirm"))) return;
+    await window.kitroom.unmanageOutputStyles();
+    await load();
+  }
+
+  function applyTemplate(tpl: Extract<GalleryTemplate, { kind: "outputStyle" }>) {
+    setPicking(false);
+    const taken = new Set((list ?? []).map((x) => x.id));
+    let id = tpl.style.id;
+    for (let i = 2; taken.has(id); i++) id = `${tpl.style.id}-${i}`;
+    setSelected("");
+    setDraft({ ...tpl.style, id });
+    flow.setNotice({ text: t("outputStyles.templateUsed", { title: tpl.title[lang] }) });
+  }
+
+  if (list === undefined) return null;
+  if (list === null) return <NotManaged text={t("outputStyles.notManaged")} button={t("outputStyles.import")} onStart={startManaging} />;
+  const set = <K extends keyof ManagedOutputStyle>(k: K, v: ManagedOutputStyle[K]) => draft && setDraft({ ...draft, [k]: v });
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div className="flex w-56 shrink-0 flex-col border-r border-neutral-800">
+        <ul className="flex-1 overflow-y-auto py-1">
+          {list.length === 0 && selected !== "" && <li className="px-4 py-2 text-xs text-neutral-600">{t("outputStyles.empty")}</li>}
+          {list.map((x) => (
+            <li key={x.id}>
+              <button
+                onClick={() => pick(x.id)}
+                className={`block w-full px-4 py-2 text-left ${x.id === selected ? "bg-neutral-800" : "hover:bg-neutral-900"}`}
+              >
+                <div className="truncate text-[13px] text-neutral-100">{x.name?.trim() || x.id}</div>
+                <div className="truncate font-mono text-[11px] text-neutral-500">{x.id}.md</div>
+              </button>
+            </li>
+          ))}
+          {selected === "" && <li className="bg-neutral-800 px-4 py-2 text-[13px] text-neutral-300">{t("outputStyles.new")}</li>}
+        </ul>
+        <div className="flex flex-col gap-1 border-t border-neutral-800 p-2">
+          <button className="btn" onClick={() => pick("")}>
+            + {t("outputStyles.new")}
+          </button>
+          <button className="btn" onClick={() => (dirty && !confirm(t("agents.discard")) ? undefined : setPicking(true))}>
+            {t("outputStyles.fromTemplate")}
+          </button>
+          <button className="text-xs text-neutral-500 hover:text-neutral-300" onClick={stop}>
+            {t("rules.unmanage")}
+          </button>
+        </div>
+      </div>
+
+      {draft ? (
+        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label={t("outputStyles.file")} hint={t("outputStyles.fileHint")}>
+              <input className="input font-mono" value={draft.id} onChange={(e) => set("id", e.target.value)} placeholder="my-style" />
+            </Field>
+            <Field label={t("outputStyles.name")} hint={t("outputStyles.nameHint")}>
+              <input className="input" value={draft.name ?? ""} onChange={(e) => set("name", e.target.value || undefined)} placeholder={draft.id || "My style"} />
+            </Field>
+          </div>
+          <Field label={t("outputStyles.description")} hint={t("outputStyles.descriptionHint")}>
+            <input className="input" value={draft.description ?? ""} onChange={(e) => set("description", e.target.value || undefined)} />
+          </Field>
+          <label className="flex items-start gap-2 text-[13px] text-neutral-200">
+            <input type="checkbox" className="mt-1" checked={draft.keepCodingInstructions} onChange={(e) => set("keepCodingInstructions", e.target.checked)} />
+            <span>
+              {t("outputStyles.keep")}
+              <span className="block text-xs text-neutral-500">{t("outputStyles.keepHint")}</span>
+            </span>
+          </label>
+          <Field label={t("outputStyles.body")} hint={t("outputStyles.bodyHint")}>
+            <textarea className="input min-h-[240px] font-mono text-xs" value={draft.body} onChange={(e) => set("body", e.target.value)} spellCheck={false} />
+          </Field>
+          {draft.extra && <p className="text-xs text-neutral-500">{t("outputStyles.extra", { keys: Object.keys(draft.extra).join(", ") })}</p>}
+          <p className="text-xs text-neutral-500">{t("outputStyles.howToUse")}</p>
+          <div className="flex gap-2">
+            <button className="btn-primary" onClick={save} disabled={!dirty}>
+              {t("agents.save")}
+            </button>
+            {selected && (
+              <button className="btn" onClick={remove}>
+                {t("action.delete")}
+              </button>
+            )}
+            {dirty && <span className="self-center text-xs text-amber-400">{t("agents.unsaved")}</span>}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center px-8 text-center text-neutral-500">{t("outputStyles.empty")}</div>
+      )}
+      {picking && <TemplatePicker kind="outputStyle" onPick={applyTemplate} onClose={() => setPicking(false)} />}
     </div>
   );
 }

@@ -29,6 +29,7 @@ export function claudePaths(ctx: PathContext) {
       /** User-scope `mcpServers` and per-project (local scope) `projects[path].mcpServers`. */
       userJson: claudeUserJson(ctx),
       settings: join(g, "settings.json"),
+      outputStylesDir: join(g, "output-styles"),
       installedPlugins: join(g, "plugins", "installed_plugins.json"),
     },
     project: {
@@ -40,6 +41,7 @@ export function claudePaths(ctx: PathContext) {
       commandsDir: join(p, ".claude", "commands"),
       mcpJson: join(p, ".mcp.json"),
       settings: join(p, ".claude", "settings.json"),
+      outputStylesDir: join(p, ".claude", "output-styles"),
       localSettings: join(p, ".claude", "settings.local.json"),
     },
   };

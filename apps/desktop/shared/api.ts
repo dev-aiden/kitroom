@@ -1,6 +1,6 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
 import type { ChangeSet, CommandTool, ItemImportResult, LegacyCommand, McpImportResult, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
 export type { Change, ChangeSet, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
@@ -157,6 +157,15 @@ export interface KitroomApi {
   importClaudeGeneral(): Promise<ManagedClaudeSettings>;
   unmanageClaudeGeneral(): Promise<void>;
 
+  /** Claude Code output styles managed by Kitroom, or null if not managed. */
+  getOutputStyles(): Promise<ManagedOutputStyle[] | null>;
+  /** `previousId` renames a style. Extra frontmatter is kept from the stored file. */
+  saveOutputStyle(style: ManagedOutputStyle, previousId?: string): Promise<ManagedOutputStyle[]>;
+  deleteOutputStyle(id: string): Promise<ManagedOutputStyle[]>;
+  /** Starts managing the scope's output style files, exactly as they are. */
+  importOutputStyles(): Promise<{ added: string[]; skipped: { name: string; reason: "bad-name" | "unreadable" | "not-a-file" | "too-large" }[] }>;
+  unmanageOutputStyles(): Promise<void>;
+
   /** Computes changes without touching tool config. Secrets are masked. */
   previewApply(): Promise<ChangeSet>;
   /** Applies a preview made by the main process (by id only). */
@@ -225,6 +234,11 @@ export const IPC = {
   saveClaudeGeneral: "forge:save-claude-general",
   importClaudeGeneral: "forge:import-claude-general",
   unmanageClaudeGeneral: "forge:unmanage-claude-general",
+  getOutputStyles: "forge:get-output-styles",
+  saveOutputStyle: "forge:save-output-style",
+  deleteOutputStyle: "forge:delete-output-style",
+  importOutputStyles: "forge:import-output-styles",
+  unmanageOutputStyles: "forge:unmanage-output-styles",
   previewApply: "forge:preview",
   apply: "forge:apply",
   undo: "forge:undo",

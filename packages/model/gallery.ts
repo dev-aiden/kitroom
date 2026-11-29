@@ -7,6 +7,7 @@
 //   gallery/mcp/<name>.json    { title, summary, server }
 //   gallery/permissions/<id>.json  { title, summary, allow?, ask?, deny? } (Claude Code rules)
 //   gallery/hooks/<id>.json    { title, summary, event, matcher?, command, timeout? } (Claude Code hook)
+//   gallery/output-styles/<id>.md  frontmatter (name?, description, keep-coding-instructions?) + style instructions
 //   gallery/statusline/<id>.json  { title, summary, command, padding?, refreshInterval? } (Claude Code status line)
 //
 // Frontmatter is a flat list of `key: value` lines (no YAML features), so the
@@ -18,6 +19,7 @@ import {
   RESERVED_SKILL_NAMES,
   type ClaudeStatusLine,
   type ManagedAgent,
+  type ManagedOutputStyle,
   type ManagedMcpServer,
   type ManagedPermissions,
   type ManagedSkill,
@@ -43,16 +45,18 @@ export type GalleryTemplate =
   | (TemplateMeta & { kind: "mcp"; server: Omit<ManagedMcpServer, "targets" | "codexExtra"> })
   | (TemplateMeta & { kind: "permissions"; permissions: ManagedPermissions })
   | (TemplateMeta & { kind: "hook"; event: string; matcher: string; command: string; timeout?: number })
-  | (TemplateMeta & { kind: "statusline"; statusLine: ClaudeStatusLine });
+  | (TemplateMeta & { kind: "statusline"; statusLine: ClaudeStatusLine })
+  | (TemplateMeta & { kind: "outputStyle"; style: ManagedOutputStyle });
 
 export type GalleryKind = GalleryTemplate["kind"];
 
-const FOLDER_KIND: Record<string, GalleryKind> = { agents: "agent", skills: "skill", rules: "rule", mcp: "mcp", permissions: "permissions", hooks: "hook", statusline: "statusline" };
+const FOLDER_KIND: Record<string, GalleryKind> = { agents: "agent", skills: "skill", rules: "rule", mcp: "mcp", permissions: "permissions", hooks: "hook", statusline: "statusline", "output-styles": "outputStyle" };
 
 /** `Tool` or `Tool(pattern)` (full checks against rulesync live in the adapters' tests). */
 const PERMISSION_RULE = /^[A-Za-z0-9_*-]+(\([\s\S]+\))?$/;
 
-const ALLOWED_KEYS: Record<"agent" | "skill" | "rule", readonly string[]> = {
+const ALLOWED_KEYS: Record<"agent" | "skill" | "rule" | "outputStyle", readonly string[]> = {
+  outputStyle: ["name", "description", "keep-coding-instructions"],
   agent: ["name", "description", "model", "tools"],
   skill: ["name", "description"],
   rule: [],
@@ -66,7 +70,7 @@ function splitFrontmatter(text: string): { meta: Record<string, string>; body: s
   const meta: Record<string, string> = {};
   for (const line of m[1]!.split("\n")) {
     if (!line.trim()) continue;
-    const kv = /^([a-z.]+):\s*(.*)$/.exec(line);
+    const kv = /^([a-z.-]+):\s*(.*)$/.exec(line);
     if (!kv) throw new Error(`bad frontmatter line: ${line}`);
     if (kv[1]! in meta) throw new Error(`duplicate key: ${kv[1]}`);
     meta[kv[1]!] = kv[2]!.trim();
@@ -181,6 +185,19 @@ export function parseTemplate(kind: GalleryKind, id: string, text: string): Gall
   const summary = localized({ en: meta["summary.en"], ko: meta["summary.ko"] }, "summary");
   if (!body.trim()) throw new Error("empty body");
   if (kind === "rule") return { kind, id, title, summary, body };
+  if (kind === "outputStyle") {
+    if (!MANAGED_NAME.test(id)) throw new Error(`invalid file name: ${id}`);
+    if (!meta.description) throw new Error("missing description");
+    const keep = meta["keep-coding-instructions"];
+    if (keep !== undefined && keep !== "true" && keep !== "false") throw new Error("keep-coding-instructions must be true or false");
+    return {
+      kind,
+      id,
+      title,
+      summary,
+      style: { id, ...(meta.name ? { name: meta.name } : {}), description: meta.description, keepCodingInstructions: keep === "true", body },
+    };
+  }
 
   const name = checkName(meta.name, id, kind);
   const description = meta.description ?? "";

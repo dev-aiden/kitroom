@@ -123,7 +123,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Skills** | Create skills (`SKILL.md`) and apply them. |
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
-| **Claude settings** | Claude Code `settings.json`: general settings (model, permission mode, env, …), permission rules and hooks. Shown when Claude Code is detected. |
+| **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks and output style files. Shown when Claude Code is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -298,7 +298,7 @@ Good to know:
 
 > ⚠️ **If you started the app from inside Claude Code** (e.g. `npm run dev` in a Claude Code terminal), global Claude Code MCP changes are blocked, because Claude Code refuses registrations from inside its own session. Open the app normally instead.
 
-### 6-7. Claude settings (general, permissions, hooks)
+### 6-7. Claude settings (general, permissions, hooks, output styles)
 
 #### General
 
@@ -308,6 +308,7 @@ Choose `Start with my current settings` to import the current values, then edit:
 |---|---|
 | Model (alias such as `sonnet`, `opus`, `haiku`, `opusplan`, or a full name) | `model` |
 | Effort (`low` / `medium` / `high` / `xhigh`) | `effortLevel` |
+| Output style: a built-in one (`Explanatory`, `Learning`, `Concise`, `Proactive`) or the name of one of your styles. Case-sensitive. | `outputStyle` |
 | Default permission mode (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) | `permissions.defaultMode` |
 | Extra folders Claude may work in | `permissions.additionalDirectories` |
 | Environment variables | `env` |
@@ -351,6 +352,20 @@ Hooks are commands Claude Code runs on its own at certain moments: `PreToolUse` 
 - Only command hooks can be edited. Other kinds (`prompt`, `agent`, `http`) and extra fields are kept exactly as they are and can be deleted. Their secret values (headers, tokens in URLs) are hidden in the app.
 - Only the `hooks` key changes; `disableAllHooks` and other settings stay as they are.
 - Claude Code only for now. Codex hooks work differently and are not written yet.
+
+#### Output styles
+
+An output style changes how Claude Code talks to you: tone, format, how much it explains. Each style is a Markdown file in `~/.claude/output-styles/` (global) or `.claude/output-styles/` (project).
+
+1. Open **Claude settings → Output styles** and choose `Start with my current styles`. Style files come in exactly as they are.
+2. `New style`, or `Start from a template` (Plain language, Review only, Writing partner). Fields: **File name** (`<name>.md`), **Name** shown in Claude Code (empty = the file name), **Description**, **Keep Claude Code's coding instructions** (`keep-coding-instructions`; turn it off for styles that are not about coding) and the **Instructions**.
+3. `Save changes`, then `Preview & apply`.
+4. To use a style, set **General → Output style** to its name (or run `/config` in Claude Code). Claude Code reads style files when it starts.
+
+- Files are written exactly as stored. A file you did not change in the app stays byte for byte. Other frontmatter keys are kept.
+- Deleting or renaming a style removes the old file on the next apply (with backup and undo). `Stop managing` leaves the files as they are.
+- Not imported: files whose names have characters other than letters, numbers, `-` and `_`, files with broken frontmatter, links and folders.
+- Claude Code only.
 
 ### 6-8. Terminal
 

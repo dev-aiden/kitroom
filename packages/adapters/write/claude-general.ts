@@ -1,6 +1,6 @@
 // General Claude Code settings.json values managed by Kitroom:
 //
-//   ~/.kitroom/source/claude-settings.json   { model, effortLevel, defaultMode, additionalDirectories, env, statusLine }   (mode 0600)
+//   ~/.kitroom/source/claude-settings.json   { model, effortLevel, outputStyle, defaultMode, additionalDirectories, env, statusLine }   (mode 0600)
 //
 // Only these keys are managed. `statusLine` is the one key that runs a command:
 // the preview lists a new or changed command (like hooks). Other keys that run
@@ -56,6 +56,7 @@ export function generalFrom(settings: Json): ManagedClaudeSettings {
   const perms = isObject(settings.permissions) ? settings.permissions : {};
   const out: ManagedClaudeSettings = {};
   if (typeof settings.model === "string") out.model = settings.model;
+  if (typeof settings.outputStyle === "string") out.outputStyle = settings.outputStyle;
   if ((CLAUDE_EFFORT_LEVELS as readonly unknown[]).includes(settings.effortLevel)) out.effortLevel = settings.effortLevel as ManagedClaudeSettings["effortLevel"];
   if ((CLAUDE_PERMISSION_MODES as readonly unknown[]).includes(perms.defaultMode)) out.defaultMode = perms.defaultMode as ClaudePermissionMode;
   const dirs = perms.additionalDirectories;
@@ -95,6 +96,8 @@ export async function saveManagedGeneral(ctx: PathContext, input: ManagedClaudeS
   const out: ManagedClaudeSettings = {};
   const model = typeof input.model === "string" ? input.model.trim() : "";
   if (model) out.model = model;
+  const outputStyle = typeof input.outputStyle === "string" ? input.outputStyle.trim() : "";
+  if (outputStyle) out.outputStyle = outputStyle;
   if (input.effortLevel !== undefined) {
     if (!(CLAUDE_EFFORT_LEVELS as readonly unknown[]).includes(input.effortLevel)) throw new Error(`Unknown effort level: ${String(input.effortLevel)}`);
     out.effortLevel = input.effortLevel;

@@ -25,6 +25,11 @@ function previewText(t: GalleryTemplate): string {
       return `${JSON.stringify(t.server, null, 2)}\n`;
     case "hook":
       return `${t.event}${t.matcher ? ` (${t.matcher})` : ""}${t.timeout ? `, timeout ${t.timeout}s` : ""}\n\n${t.command}\n`;
+    case "outputStyle": {
+      const s = t.style;
+      const head = [s.name && `name: ${s.name}`, s.description && `description: ${s.description}`, `keep-coding-instructions: ${s.keepCodingInstructions}`];
+      return `${head.filter(Boolean).join("\n")}\n\n${s.body}`;
+    }
     case "statusline": {
       const extra = [t.statusLine.padding !== undefined && `padding ${t.statusLine.padding}`, t.statusLine.refreshInterval && `refresh ${t.statusLine.refreshInterval}s`].filter(Boolean);
       return `${extra.length ? `${extra.join(", ")}\n\n` : ""}${t.statusLine.command}\n`;

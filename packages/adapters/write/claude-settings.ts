@@ -63,6 +63,7 @@ export function buildClaudeSettings(before: string | null, patch: ClaudeSettings
     };
     put(next, "model", g.model, current.model);
     put(next, "effortLevel", g.effortLevel, current.effortLevel);
+    put(next, "outputStyle", g.outputStyle, current.outputStyle);
     put(next, "env", g.env, current.env);
     put(next, "statusLine", g.statusLine && statusLineJson(g.statusLine), current.statusLine);
     const perms: Json = { ...(isObject(next.permissions) ? next.permissions : {}) };

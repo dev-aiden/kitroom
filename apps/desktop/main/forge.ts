@@ -1,5 +1,5 @@
 // IPC for app-managed items (agents, skills, commands moved into skills, global rule, MCP servers,
-// Claude Code permissions, hooks and general settings):
+// Claude Code permissions, hooks, general settings and output styles):
 // store, import, preview, apply, undo, history.
 //
 // The renderer never sends paths or file contents to write. It asks for a
@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedHooks, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -21,6 +21,11 @@ import {
   history,
   importAgents,
   importGeneral,
+  importOutputStyles,
+  listOutputStyles,
+  saveOutputStyle,
+  deleteOutputStyle,
+  unmanageOutputStyles,
   importHooks,
   importMcp,
   importPermissions,
@@ -196,6 +201,12 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.saveClaudeGeneral, (s: ManagedClaudeSettings) => saveManagedGeneral(ctx(), s));
   handle(IPC.importClaudeGeneral, () => importGeneral(ctx()));
   handle(IPC.unmanageClaudeGeneral, () => unmanageGeneral(ctx()));
+
+  handle(IPC.getOutputStyles, () => listOutputStyles(ctx()));
+  handle(IPC.saveOutputStyle, (s: ManagedOutputStyle, previousId?: string) => saveOutputStyle(ctx(), s, previousId));
+  handle(IPC.deleteOutputStyle, (id: string) => deleteOutputStyle(ctx(), id));
+  handle(IPC.importOutputStyles, () => importOutputStyles(ctx()));
+  handle(IPC.unmanageOutputStyles, () => unmanageOutputStyles(ctx()));
 
   handle(IPC.previewApply, async () => {
     const c = ctx();

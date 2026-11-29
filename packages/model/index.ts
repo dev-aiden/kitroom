@@ -337,8 +337,27 @@ export interface ManagedClaudeSettings {
   additionalDirectories?: string[];
   /** May contain secrets. Masked before reaching the renderer. */
   env?: Record<string, string>;
+  /** Output style name (built-in or a style file's name). */
+  outputStyle?: string;
   /** statusLine (command type only). Claude Code runs the command on its own. */
   statusLine?: ClaudeStatusLine;
+}
+
+/** Claude Code's built-in output styles (`outputStyle` is case-sensitive; empty = Default). */
+export const CLAUDE_BUILTIN_OUTPUT_STYLES = ["Proactive", "Concise", "Explanatory", "Learning"] as const;
+
+/** A Claude Code output style file (`output-styles/<id>.md`) managed by Kitroom. */
+export interface ManagedOutputStyle {
+  /** File name without `.md`. */
+  id: string;
+  /** Name shown in Claude Code (frontmatter `name`). Empty = the file name. */
+  name?: string;
+  description?: string;
+  /** Frontmatter `keep-coding-instructions`. */
+  keepCodingInstructions: boolean;
+  body: string;
+  /** Other frontmatter keys, read-only: kept from the stored file. */
+  extra?: Record<string, unknown>;
 }
 
 /** settings.json `statusLine` as Kitroom reads it: `{ "type": "command", ... }`. */

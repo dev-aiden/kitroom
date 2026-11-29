@@ -37,6 +37,7 @@ import {
 import { readManagedMcp, readManagedRule } from "./config-store";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
+import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
 import { claudeSettingsPath, readManagedPermissions, removedPermissions } from "./permissions";
 import {
@@ -236,7 +237,7 @@ export function writableRoots(ctx: PathContext): string[] {
   const scope = isProject(ctx) ? "project" : "global";
   const claude = claudePaths(ctx)[scope];
   const codex = codexPaths(ctx)[scope];
-  return [claude.agentsDir, claude.skillsDir, codex.agentsDir, codex.skillsDir];
+  return [claude.agentsDir, claude.skillsDir, codex.agentsDir, codex.skillsDir, claude.outputStylesDir];
 }
 
 /**
@@ -319,7 +320,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks, general] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
@@ -327,6 +328,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     readManagedPermissions(ctx),
     readStoredHooks(ctx),
     readStoredGeneral(ctx),
+    readStoredOutputStyles(ctx),
   ]);
 
   const features: string[] = [];
@@ -425,6 +427,26 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       });
     }
 
+    // Claude Code output styles: the stored files, written exactly (see claude-output-styles.ts).
+    const stylesDir = outputStylesDir(ctx);
+    for (const [id, after] of outputStyles ?? []) {
+      const path = join(stylesDir, `${id}.md`);
+      assertWritable(ctx, path);
+      produced.add(path);
+      const before = await readOrNull(path);
+      const beforeHash = before === null ? null : sha256(before);
+      const kept = before !== null && before !== after && sameMarkdown(before, after) ? before : after;
+      changes.push({
+        path,
+        action: before === null ? "create" : before === kept ? "unchanged" : "modify",
+        before,
+        after: kept,
+        beforeHash,
+        unmanagedOverwrite: before !== null && before !== kept && state.managed[path] !== beforeHash,
+        merged: false,
+      });
+    }
+
     // Claude Code settings.json: only the permission lists and `hooks` change;
     // everything else stays as the user wrote it (see claude-settings.ts).
     let newHookCommands: { event: string; command: string }[] = [];
@@ -464,6 +486,8 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     // unless the user edited them since. Shared files are never deleted.
     for (const [path, hash] of Object.entries(state.managed)) {
       if (produced.has(path) || !isItemFile(ctx, path)) continue;
+      // Output styles no longer managed: their files stay.
+      if (outputStyles === null && inside(path, outputStylesDir(ctx))) continue;
       assertWritable(ctx, path);
       const before = await readOrNull(path);
       if (before === null || sha256(before) !== hash) continue;
