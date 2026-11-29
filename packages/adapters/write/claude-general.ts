@@ -1,0 +1,127 @@
+// General Claude Code settings.json values managed by Kitroom:
+//
+//   ~/.kitroom/source/claude-settings.json   { model, effortLevel, defaultMode, additionalDirectories, env }   (mode 0600)
+//
+// Only these keys are managed. Keys that run commands (apiKeyHelper, statusLine,
+// ...) and every other setting are left as they are. `env` may hold secrets: it is
+// masked before reaching the renderer, and a masked value sent back keeps the
+// stored one (same as MCP servers).
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  CLAUDE_EFFORT_LEVELS,
+  CLAUDE_PERMISSION_MODES,
+  MASK,
+  USER_ONLY_PERMISSION_MODES,
+  type ClaudePermissionMode,
+  type ManagedClaudeSettings,
+} from "@kitroom/model";
+import { Reader } from "../shared/read-utils";
+import type { PathContext } from "../types";
+import { claudeSettingsPath } from "./permissions";
+import { forgePaths, writeFileAtomic } from "./store";
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export function generalPath(ctx: PathContext): string {
+  return join(forgePaths(ctx).source, "claude-settings.json");
+}
+
+/** Values of the managed keys found in a settings.json object. Unexpected shapes are left out (and kept untouched). */
+export function generalFrom(settings: Json): ManagedClaudeSettings {
+  const perms = isObject(settings.permissions) ? settings.permissions : {};
+  const out: ManagedClaudeSettings = {};
+  if (typeof settings.model === "string") out.model = settings.model;
+  if ((CLAUDE_EFFORT_LEVELS as readonly unknown[]).includes(settings.effortLevel)) out.effortLevel = settings.effortLevel as ManagedClaudeSettings["effortLevel"];
+  if ((CLAUDE_PERMISSION_MODES as readonly unknown[]).includes(perms.defaultMode)) out.defaultMode = perms.defaultMode as ClaudePermissionMode;
+  const dirs = perms.additionalDirectories;
+  if (Array.isArray(dirs) && dirs.every((d) => typeof d === "string")) out.additionalDirectories = dirs as string[];
+  if (isObject(settings.env) && Object.values(settings.env).every((v) => typeof v === "string")) out.env = settings.env as Record<string, string>;
+  return out;
+}
+
+export async function readStoredGeneral(ctx: PathContext): Promise<ManagedClaudeSettings | null> {
+  const r = new Reader();
+  const data = await r.json(generalPath(ctx));
+  return isObject(data) ? generalFrom({ ...data, permissions: { defaultMode: data.defaultMode, additionalDirectories: data.additionalDirectories } }) : null;
+}
+
+async function writeStoredGeneral(ctx: PathContext, s: ManagedClaudeSettings): Promise<void> {
+  await writeFileAtomic(generalPath(ctx), `${JSON.stringify(s, null, 2)}\n`, 0o600);
+}
+
+export function maskGeneral(s: ManagedClaudeSettings): ManagedClaudeSettings {
+  return s.env ? { ...s, env: Object.fromEntries(Object.keys(s.env).map((k) => [k, MASK])) } : s;
+}
+
+export async function readManagedGeneral(ctx: PathContext): Promise<ManagedClaudeSettings | null> {
+  const s = await readStoredGeneral(ctx);
+  return s && maskGeneral(s);
+}
+
+/** Validates and stores. Masked env values sent back unchanged keep the stored value. */
+export async function saveManagedGeneral(ctx: PathContext, input: ManagedClaudeSettings): Promise<ManagedClaudeSettings> {
+  const stored = (await readStoredGeneral(ctx)) ?? {};
+  const out: ManagedClaudeSettings = {};
+  const model = typeof input.model === "string" ? input.model.trim() : "";
+  if (model) out.model = model;
+  if (input.effortLevel !== undefined) {
+    if (!(CLAUDE_EFFORT_LEVELS as readonly unknown[]).includes(input.effortLevel)) throw new Error(`Unknown effort level: ${String(input.effortLevel)}`);
+    out.effortLevel = input.effortLevel;
+  }
+  if (input.defaultMode !== undefined) {
+    if (!(CLAUDE_PERMISSION_MODES as readonly unknown[]).includes(input.defaultMode)) throw new Error(`Unknown permission mode: ${String(input.defaultMode)}`);
+    if (ctx.project && USER_ONLY_PERMISSION_MODES.includes(input.defaultMode)) {
+      throw new Error(`Claude Code ignores "${input.defaultMode}" in project settings. Set it globally instead.`);
+    }
+    out.defaultMode = input.defaultMode;
+  }
+  if (input.additionalDirectories !== undefined) {
+    if (!Array.isArray(input.additionalDirectories)) throw new Error("additionalDirectories must be a list");
+    const dirs = [...new Set(input.additionalDirectories.map((d) => String(d).trim()).filter(Boolean))];
+    if (dirs.length) out.additionalDirectories = dirs;
+  }
+  if (input.env !== undefined) {
+    if (!isObject(input.env)) throw new Error("env must be an object");
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(input.env)) {
+      const name = k.trim();
+      if (!ENV_NAME.test(name)) throw new Error(`"${k}" is not a valid environment variable name.`);
+      if (typeof v !== "string") throw new Error(`Value of ${name} must be text.`);
+      if (v === MASK) {
+        if (stored.env?.[name] === undefined) throw new Error(`Enter a value for ${name}.`);
+        env[name] = stored.env[name]!;
+      } else env[name] = v;
+    }
+    if (Object.keys(env).length) out.env = env;
+  }
+  await writeStoredGeneral(ctx, out);
+  return maskGeneral(out);
+}
+
+export async function unmanageGeneral(ctx: PathContext): Promise<void> {
+  await rm(generalPath(ctx), { force: true });
+}
+
+/** Starts managing the general keys with the scope's current settings.json values. */
+export async function importGeneral(ctx: PathContext): Promise<ManagedClaudeSettings> {
+  const existing = await readStoredGeneral(ctx);
+  if (existing) return maskGeneral(existing);
+  const r = new Reader();
+  const path = claudeSettingsPath(ctx);
+  const settings = await r.json(path);
+  if (r.issues.length) throw new Error(`Could not read ${path}: ${r.issues[0]!.message}`);
+  const found = generalFrom(isObject(settings) ? settings : {});
+  await writeStoredGeneral(ctx, found);
+  return maskGeneral(found);
+}
+
+/** Env values written as-is (not ${VAR} references), for the project-file warning. */
+export function literalEnvNames(env: Record<string, string> | undefined): string[] {
+  return Object.entries(env ?? {})
+    .filter(([, v]) => v.trim() !== "" && !/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim()))
+    .map(([k]) => k)
+    .sort();
+}

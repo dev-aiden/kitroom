@@ -80,6 +80,10 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                       {w.project && <p className="mt-1">{t("preview.hookCommandsProject")}</p>}
                     </div>
                   );
+                case "permission-mode":
+                  return <p key={w.kind}>{t("preview.permissionMode", { mode: w.mode })}</p>;
+                case "project-settings-env":
+                  return <p key={w.kind}>{t("preview.projectSettingsEnv", { names: w.names.join(", ") })}</p>;
                 case "moved-commands":
                   return <p key={w.kind}>{t("preview.movedCommands", { paths: w.paths.map(shortPath).join(", ") })}</p>;
               }

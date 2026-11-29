@@ -123,7 +123,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Skills** | Create skills (`SKILL.md`) and apply them. |
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
-| **Claude settings** | Claude Code `settings.json`: permission rules (allow / ask / deny) and hooks. Shown when Claude Code is detected. |
+| **Claude settings** | Claude Code `settings.json`: general settings (model, permission mode, env, …), permission rules and hooks. Shown when Claude Code is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -298,7 +298,26 @@ Good to know:
 
 > ⚠️ **If you started the app from inside Claude Code** (e.g. `npm run dev` in a Claude Code terminal), global Claude Code MCP changes are blocked, because Claude Code refuses registrations from inside its own session. Open the app normally instead.
 
-### 6-7. Claude settings (permissions, hooks)
+### 6-7. Claude settings (general, permissions, hooks)
+
+#### General
+
+Choose `Start with my current settings` to import the current values, then edit:
+
+| Field | settings.json key |
+|---|---|
+| Model (alias such as `sonnet`, `opus`, `haiku`, `opusplan`, or a full name) | `model` |
+| Effort (`low` / `medium` / `high` / `xhigh`) | `effortLevel` |
+| Default permission mode (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) | `permissions.defaultMode` |
+| Extra folders Claude may work in | `permissions.additionalDirectories` |
+| Environment variables | `env` |
+
+- An empty field removes the key, so Claude Code uses its default.
+- Environment variable values are hidden in the app; type a new value to replace one. In a project, `.claude/settings.json` is usually committed, so use `${VAR}` references instead of secrets; the preview warns about values written as-is.
+- `auto` and `bypassPermissions` only work in your global settings, so they cannot be chosen for a project. The preview warns when the mode becomes `bypassPermissions` or `dontAsk`.
+- Only these keys are managed. Every other setting, including ones that run commands (`apiKeyHelper`, `statusLine`, …), stays as it is.
+
+#### Permissions
 
 Claude Code's permission rules in `settings.json`: **Allow** runs a tool without asking, **Ask** always asks, **Deny** blocks it (Deny wins over Ask, Ask over Allow).
 
@@ -364,7 +383,7 @@ Shortcuts (⌘ on macOS, Ctrl on Windows/Linux):
 
 | Tool | View | Write |
 |---|---|---|
-| Claude Code | ✅ | ✅ Agents, skills, rules, MCP, permissions, hooks (global and project) |
+| Claude Code | ✅ | ✅ Agents, skills, rules, MCP, settings (model, permission mode, env, …), permissions, hooks (global and project) |
 | Codex CLI | ✅ | ✅ Agents, skills, rules, MCP (global and project) |
 | Copilot CLI | ✅ | ❌ |
 | Antigravity CLI | ✅ | ❌ |

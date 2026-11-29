@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { CLAUDE_HOOK_EVENTS, PERMISSION_ACTIONS, type ClaudeHookGroup, type ManagedHooks, type ManagedPermissions, type PermissionAction } from "@kitroom/model";
+import {
+  CLAUDE_EFFORT_LEVELS,
+  CLAUDE_HOOK_EVENTS,
+  CLAUDE_PERMISSION_MODES,
+  MASK,
+  PERMISSION_ACTIONS,
+  USER_ONLY_PERMISSION_MODES,
+  type ClaudeHookGroup,
+  type ManagedClaudeSettings,
+  type ManagedHooks,
+  type ManagedPermissions,
+  type PermissionAction,
+} from "@kitroom/model";
+import type { WriteScope } from "../../../shared/api";
+import { Field } from "../components/Form";
 import type { GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { TemplatePicker } from "../components/TemplatePicker";
@@ -7,22 +21,23 @@ import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 
 type Flow = ReturnType<typeof useApplyFlow>;
-type Section = "permissions" | "hooks";
+type Section = "general" | "permissions" | "hooks";
+const SECTIONS: readonly Section[] = ["general", "permissions", "hooks"];
 
-/** Claude Code settings.json: permissions and hooks. Other settings follow (#22). */
-export function ClaudeSettingsView({ shortPath }: { shortPath(path: string): string }) {
+/** Claude Code settings.json: general settings, permissions and hooks. */
+export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; shortPath(path: string): string }) {
   const t = useT();
   const flow = useApplyFlow(shortPath);
-  const [section, setSection] = useState<Section>("permissions");
-  const [dirty, setDirty] = useState<Record<Section, boolean>>({ permissions: false, hooks: false });
-  const anyDirty = dirty.permissions || dirty.hooks;
+  const [section, setSection] = useState<Section>("general");
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false });
+  const anyDirty = dirty.general || dirty.permissions || dirty.hooks;
   const onDirty = useCallback((s: Section, d: boolean) => setDirty((x) => (x[s] === d ? x : { ...x, [s]: d })), []);
 
   return (
     <div className="flex min-h-0 flex-1">
       <aside className="flex w-[300px] shrink-0 flex-col border-r border-neutral-800">
         <nav className="flex flex-col gap-0.5 border-b border-neutral-800 p-2">
-          {(["permissions", "hooks"] as const).map((s) => (
+          {SECTIONS.map((s) => (
             <button
               key={s}
               onClick={() => setSection(s)}
@@ -35,8 +50,8 @@ export function ClaudeSettingsView({ shortPath }: { shortPath(path: string): str
         </nav>
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-xs leading-relaxed text-neutral-400">
           <p>{t("claudeSettings.intro")}</p>
-          <p>{t(section === "permissions" ? "permissions.intro" : "hooks.intro")}</p>
-          <p className="text-neutral-500">{t(section === "permissions" ? "permissions.claudeOnly" : "hooks.claudeOnly")}</p>
+          <p>{t(`${section}.intro`)}</p>
+          {section !== "general" && <p className="text-neutral-500">{t(`${section}.claudeOnly`)}</p>}
         </div>
         {flow.historyList}
       </aside>
@@ -47,6 +62,9 @@ export function ClaudeSettingsView({ shortPath }: { shortPath(path: string): str
           <div className="ml-auto">{flow.previewButton(anyDirty, anyDirty ? t("agents.saveFirst") : undefined)}</div>
         </div>
         {flow.banners}
+        <div className={section === "general" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <GeneralPanel flow={flow} scope={scope} onDirty={(d) => onDirty("general", d)} />
+        </div>
         <div className={section === "permissions" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <PermissionsPanel flow={flow} onDirty={(d) => onDirty("permissions", d)} />
         </div>
@@ -67,6 +85,178 @@ function NotManaged({ text, button, onStart }: { text: string; button: string; o
       <button className="btn-primary" onClick={onStart}>
         {button}
       </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// general
+
+const MODEL_SUGGESTIONS = ["sonnet", "opus", "haiku", "opusplan"];
+
+function GeneralPanel({ flow, scope, onDirty }: { flow: Flow; scope: WriteScope; onDirty(dirty: boolean): void }) {
+  const t = useT();
+  const [saved, setSaved] = useState<ManagedClaudeSettings | null | undefined>(undefined);
+  const [draft, setDraft] = useState<ManagedClaudeSettings | null>(null);
+  const [envRows, setEnvRows] = useState<[string, string][]>([]);
+  const [savedRows, setSavedRows] = useState<[string, string][]>([]);
+  const [dir, setDir] = useState("");
+
+  const show = (s: ManagedClaudeSettings | null) => {
+    setSaved(s);
+    setDraft(s);
+    const rows = Object.entries(s?.env ?? {});
+    setEnvRows(rows);
+    setSavedRows(rows);
+  };
+  const load = useCallback(async () => show(await window.kitroom.getClaudeGeneral()), []);
+
+  useEffect(() => {
+    load().catch((e) => flow.setError(errorText(e)));
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || JSON.stringify(envRows) !== JSON.stringify(savedRows);
+  useEffect(() => onDirty(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function startManaging() {
+    flow.setError(null);
+    try {
+      show(await window.kitroom.importClaudeGeneral());
+      flow.setNotice({ text: t("general.imported") });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
+  async function save() {
+    if (!draft) return;
+    flow.setError(null);
+    try {
+      const env = Object.fromEntries(envRows.filter(([k]) => k.trim()).map(([k, v]) => [k.trim(), v]));
+      show(await window.kitroom.saveClaudeGeneral({ ...draft, env }));
+      flow.setNotice({ text: t("general.saved") });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
+  async function stop() {
+    if (!confirm(t("general.unmanageConfirm"))) return;
+    await window.kitroom.unmanageClaudeGeneral();
+    await load();
+  }
+
+  if (saved === undefined) return null;
+  if (saved === null || !draft) return <NotManaged text={t("general.notManaged")} button={t("general.import")} onStart={startManaging} />;
+  const set = <K extends keyof ManagedClaudeSettings>(k: K, v: ManagedClaudeSettings[K]) => setDraft({ ...draft, [k]: v });
+  const dirs = draft.additionalDirectories ?? [];
+  const risky = draft.defaultMode === "bypassPermissions" || draft.defaultMode === "dontAsk";
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
+      <div className="grid grid-cols-2 gap-4">
+        <Field label={t("general.model")} hint={t("general.modelHint")}>
+          <input className="input font-mono" list="kitroom-models" value={draft.model ?? ""} onChange={(e) => set("model", e.target.value || undefined)} placeholder={t("general.default")} />
+          <datalist id="kitroom-models">
+            {MODEL_SUGGESTIONS.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label={t("general.effort")} hint={t("general.effortHint")}>
+          <select className="input" value={draft.effortLevel ?? ""} onChange={(e) => set("effortLevel", (e.target.value || undefined) as ManagedClaudeSettings["effortLevel"])}>
+            <option value="">{t("general.default")}</option>
+            {CLAUDE_EFFORT_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      <Field label={t("general.mode")} hint={t("general.modeHint")}>
+        <select className="input" value={draft.defaultMode ?? ""} onChange={(e) => set("defaultMode", (e.target.value || undefined) as ManagedClaudeSettings["defaultMode"])}>
+          <option value="">{t("general.default")}</option>
+          {CLAUDE_PERMISSION_MODES.map((m) => (
+            <option key={m} value={m} disabled={scope === "project" && USER_ONLY_PERMISSION_MODES.includes(m)}>
+              {m} — {t(`general.mode.${m}`)}
+            </option>
+          ))}
+        </select>
+        {risky && <p className="mt-1 text-xs text-amber-300">{t("general.modeRisky")}</p>}
+        {scope === "project" && <p className="mt-1 text-xs text-neutral-500">{t("general.modeProject")}</p>}
+      </Field>
+
+      <Field label={t("general.dirs")} hint={t("general.dirsHint")}>
+        <ul className="space-y-1">
+          {dirs.map((d) => (
+            <li key={d} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 break-all font-mono text-xs text-neutral-200">{d}</span>
+              <button className="text-xs text-neutral-500 hover:text-neutral-200" title={t("action.delete")} onClick={() => set("additionalDirectories", dirs.filter((x) => x !== d))}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="mt-1 flex gap-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const v = dir.trim();
+            if (v && !dirs.includes(v)) set("additionalDirectories", [...dirs, v]);
+            setDir("");
+          }}
+        >
+          <input className="input flex-1 font-mono text-xs" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="../docs" />
+          <button type="submit" className="btn" disabled={!dir.trim()}>
+            {t("permissions.add")}
+          </button>
+        </form>
+      </Field>
+
+      <Field label={t("general.env")} hint={t(scope === "project" ? "general.envHintProject" : "general.envHint")}>
+        <div className="space-y-1">
+          {envRows.map(([k, v], i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input
+                className="input w-56 font-mono text-xs"
+                value={k}
+                onChange={(e) => setEnvRows(envRows.map((r, j) => (j === i ? [e.target.value, r[1]] : r)))}
+                placeholder="NAME"
+              />
+              <input
+                className="input flex-1 font-mono text-xs"
+                value={v}
+                onFocus={() => v === MASK && setEnvRows(envRows.map((r, j) => (j === i ? [r[0], ""] : r)))}
+                onBlur={() => {
+                  const orig = savedRows.find(([n]) => n === k);
+                  if (v === "" && orig?.[1] === MASK) setEnvRows(envRows.map((r, j) => (j === i ? [r[0], MASK] : r)));
+                }}
+                onChange={(e) => setEnvRows(envRows.map((r, j) => (j === i ? [r[0], e.target.value] : r)))}
+                placeholder={t("general.envValue")}
+              />
+              <button className="text-xs text-neutral-500 hover:text-neutral-200" title={t("action.delete")} onClick={() => setEnvRows(envRows.filter((_, j) => j !== i))}>
+                ×
+              </button>
+            </div>
+          ))}
+          <button className="text-xs text-sky-400 hover:text-sky-300" onClick={() => setEnvRows([...envRows, ["", ""]])}>
+            + {t("general.envAdd")}
+          </button>
+        </div>
+      </Field>
+
+      <p className="text-xs text-neutral-500">{t("general.notManagedKeys")}</p>
+      <div className="flex gap-2">
+        <button className="btn-primary" onClick={save} disabled={!dirty}>
+          {t("agents.save")}
+        </button>
+        <button className="btn" onClick={stop}>
+          {t("rules.unmanage")}
+        </button>
+        {dirty && <span className="self-center text-xs text-amber-400">{t("agents.unsaved")}</span>}
+      </div>
     </div>
   );
 }

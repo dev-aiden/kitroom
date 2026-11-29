@@ -224,7 +224,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {view === "skills" && <ManagedView key={`skill-${scope}-${project}`} kind="skill" shortPath={homePath} />}
       {view === "rules" && <RulesView key={`rules-${scope}-${project}`} shortPath={homePath} />}
       {view === "mcp" && <McpView key={`mcp-${scope}-${project}`} shortPath={homePath} />}
-      {view === "claude" && claudeShown && <ClaudeSettingsView key={`claude-${scope}-${project}`} shortPath={homePath} />}
+      {view === "claude" && claudeShown && <ClaudeSettingsView key={`claude-${scope}-${project}`} scope={scope} shortPath={homePath} />}
 
       {/* Kept mounted so running CLIs survive switching views. */}
       <TerminalView

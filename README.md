@@ -13,7 +13,7 @@ Kitroom never calls an AI API. Each official CLI keeps running on your own subsc
 ## Features
 
 - **Write once, apply to every tool** — agents, skills, top-level rules (`CLAUDE.md` / `AGENTS.md`) and MCP servers for Claude Code and Codex CLI, globally or for one project.
-- **Claude Code permissions and hooks** — edit the allow / ask / deny rules and the hooks in `settings.json`, with templates such as "block destructive commands", "protect secret files", "format after edits" and "notify when done". Only those parts change; every other setting is kept, and hook commands are written exactly as you typed them.
+- **Claude Code settings, permissions and hooks** — edit the model, default permission mode, environment variables, the allow / ask / deny rules and the hooks in `settings.json`, with templates such as "block destructive commands", "protect secret files", "format after edits" and "notify when done". Only those parts change; every other setting is kept, and hook commands are written exactly as you typed them.
 - **Move old commands into skills** — Claude Code custom commands and Codex custom prompts, which both tools now replace with skills, become skills in one click. Deleting the original file is optional and undoable.
 - **Preview every change** — see the exact diff before anything is written; originals are backed up and every apply can be undone.
 - **Import what you already have** — existing agents, skills, rules and MCP servers come in unchanged, including tool-specific fields and bundled skill files.
@@ -57,7 +57,7 @@ Full guide: **[English](docs/usage.md)** · **[한국어](docs/ko/사용법.md)*
 
 | Tool | View | Write |
 |---|---|---|
-| Claude Code | ✅ | ✅ agents, skills, rules, MCP, permissions, hooks |
+| Claude Code | ✅ | ✅ agents, skills, rules, MCP, settings, permissions, hooks |
 | Codex CLI | ✅ | ✅ agents, skills, rules, MCP |
 | GitHub Copilot CLI | ✅ | — |
 | Antigravity CLI | ✅ | — |

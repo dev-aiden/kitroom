@@ -316,6 +316,29 @@ export const CLAUDE_HOOK_EVENTS: readonly string[] = [
   "PostToolUseFailure",
 ];
 
+/** Claude Code permission modes (code.claude.com/docs/en/permissions). */
+export const CLAUDE_PERMISSION_MODES = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"] as const;
+export type ClaudePermissionMode = (typeof CLAUDE_PERMISSION_MODES)[number];
+/** Modes Claude Code ignores in project (and local) settings. */
+export const USER_ONLY_PERMISSION_MODES: readonly ClaudePermissionMode[] = ["auto", "bypassPermissions"];
+
+export const CLAUDE_EFFORT_LEVELS = ["low", "medium", "high", "xhigh"] as const;
+
+/**
+ * General Claude Code settings.json values managed by Kitroom. A missing value
+ * means the key is not set (Claude Code's default).
+ */
+export interface ManagedClaudeSettings {
+  model?: string;
+  effortLevel?: (typeof CLAUDE_EFFORT_LEVELS)[number];
+  /** permissions.defaultMode */
+  defaultMode?: ClaudePermissionMode;
+  /** permissions.additionalDirectories */
+  additionalDirectories?: string[];
+  /** May contain secrets. Masked before reaching the renderer. */
+  env?: Record<string, string>;
+}
+
 /** Masks a managed MCP server for display (same rules as maskMcpServer). */
 export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
   const maskRecord = (r?: Record<string, string>) =>

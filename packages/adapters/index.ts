@@ -81,3 +81,4 @@ export {
   type PermissionsImportResult,
 } from "./write/permissions";
 export { importHooks, readManagedHooks, saveManagedHooks, unmanageHooks } from "./write/claude-hooks";
+export { importGeneral, readManagedGeneral, saveManagedGeneral, unmanageGeneral } from "./write/claude-general";

@@ -36,6 +36,7 @@ import {
 } from "./claude-mcp";
 import { readManagedMcp, readManagedRule } from "./config-store";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
+import { literalEnvNames, readStoredGeneral } from "./claude-general";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
 import { claudeSettingsPath, readManagedPermissions, removedPermissions } from "./permissions";
 import {
@@ -144,6 +145,16 @@ export type Warning =
       commands: { event: string; command: string }[];
       /** Written into the project's shared .claude/settings.json (teammates run them too). */
       project: boolean;
+    }
+  | {
+      /** The default permission mode skips prompts (bypassPermissions / dontAsk). */
+      kind: "permission-mode";
+      mode: string;
+    }
+  | {
+      /** Env values written as-is into the project's shared .claude/settings.json. */
+      kind: "project-settings-env";
+      names: string[];
     };
 
 export interface ChangeSet {
@@ -308,13 +319,14 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
     readManagedMcp(ctx),
     readManagedPermissions(ctx),
     readStoredHooks(ctx),
+    readStoredGeneral(ctx),
   ]);
 
   const features: string[] = [];
@@ -416,18 +428,21 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     // Claude Code settings.json: only the permission lists and `hooks` change;
     // everything else stays as the user wrote it (see claude-settings.ts).
     let newHookCommands: { event: string; command: string }[] = [];
-    if (permissions || hooks) {
+    let settingsChanged = false;
+    if (permissions || hooks || general) {
       assertWritable(ctx, settingsPath);
       const before = await readOrNull(settingsPath);
       if (permissions && generatedSettings === null) throw new Error("rulesync did not produce Claude Code settings.json");
       const after = buildClaudeSettings(before, {
         permissions: permissions ? permissionListsOf(generatedSettings!) : undefined,
         hooks: hooks ?? undefined,
+        general: general ?? undefined,
       });
       if (after !== null) {
         produced.add(settingsPath);
         if (permissions) removedRules = removedPermissions(before, after);
         if (hooks) newHookCommands = changedHookCommands(before === null ? {} : (JSON.parse(before) as { hooks?: unknown }).hooks, hooks);
+        settingsChanged = before !== after;
         changes.push({
           path: settingsPath,
           action: before === null ? "create" : before === after ? "unchanged" : "modify",
@@ -498,6 +513,12 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     if (movedPaths.length) warnings.push({ kind: "moved-commands", paths: movedPaths.sort() });
     if (removedRules.length) warnings.push({ kind: "removed-permissions", entries: removedRules });
     if (newHookCommands.length) warnings.push({ kind: "hook-commands", commands: newHookCommands, project });
+    if (settingsChanged && general?.defaultMode && ["bypassPermissions", "dontAsk"].includes(general.defaultMode)) {
+      warnings.push({ kind: "permission-mode", mode: general.defaultMode });
+    }
+    if (settingsChanged && project && literalEnvNames(general?.env).length) {
+      warnings.push({ kind: "project-settings-env", names: literalEnvNames(general?.env) });
+    }
 
     if (rule?.targets.includes("codex") && (await readOrNull(codex.overrideRulesFile)) !== null) {
       warnings.push({ kind: "codex-rule-override", path: codex.overrideRulesFile });

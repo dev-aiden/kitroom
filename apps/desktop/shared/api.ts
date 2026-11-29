@@ -1,6 +1,6 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
 import type { ChangeSet, CommandTool, ItemImportResult, LegacyCommand, McpImportResult, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { ManagedAgent, ManagedHooks, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
 export type { Change, ChangeSet, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
@@ -150,6 +150,13 @@ export interface KitroomApi {
   importHooks(): Promise<{ events: number; hooks: number }>;
   unmanageHooks(): Promise<void>;
 
+  /** General Claude Code settings managed by Kitroom (env values masked), or null if not managed. */
+  getClaudeGeneral(): Promise<ManagedClaudeSettings | null>;
+  /** Masked env values sent back unchanged keep the stored value. */
+  saveClaudeGeneral(settings: ManagedClaudeSettings): Promise<ManagedClaudeSettings>;
+  importClaudeGeneral(): Promise<ManagedClaudeSettings>;
+  unmanageClaudeGeneral(): Promise<void>;
+
   /** Computes changes without touching tool config. Secrets are masked. */
   previewApply(): Promise<ChangeSet>;
   /** Applies a preview made by the main process (by id only). */
@@ -214,6 +221,10 @@ export const IPC = {
   saveHooks: "forge:save-hooks",
   importHooks: "forge:import-hooks",
   unmanageHooks: "forge:unmanage-hooks",
+  getClaudeGeneral: "forge:get-claude-general",
+  saveClaudeGeneral: "forge:save-claude-general",
+  importClaudeGeneral: "forge:import-claude-general",
+  unmanageClaudeGeneral: "forge:unmanage-claude-general",
   previewApply: "forge:preview",
   apply: "forge:apply",
   undo: "forge:undo",

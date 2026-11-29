@@ -5,7 +5,8 @@
 // result means the same as the file (permission lists in another order), the file
 // is kept byte for byte.
 import { isDeepStrictEqual } from "node:util";
-import { PERMISSION_ACTIONS } from "@kitroom/model";
+import { PERMISSION_ACTIONS, type ManagedClaudeSettings } from "@kitroom/model";
+import { generalFrom } from "./claude-general";
 
 type Json = Record<string, unknown>;
 
@@ -25,6 +26,11 @@ export interface ClaudeSettingsPatch {
   permissions?: Record<(typeof PERMISSION_ACTIONS)[number], string[]>;
   /** New `hooks` object (Claude Code's own shape, written as is). Empty = remove the key. */
   hooks?: Json;
+  /**
+   * General values (model, effortLevel, env, permissions.defaultMode / additionalDirectories).
+   * A missing value removes the key, unless the file holds it in a shape Kitroom does not read.
+   */
+  general?: ManagedClaudeSettings;
 }
 
 /**
@@ -47,6 +53,22 @@ export function buildClaudeSettings(before: string | null, patch: ClaudeSettings
   if (patch.hooks) {
     if (Object.keys(patch.hooks).length) next.hooks = patch.hooks;
     else delete next.hooks;
+  }
+  if (patch.general) {
+    const g = patch.general;
+    const current = generalFrom(base);
+    const put = (obj: Json, key: string, value: unknown, had: unknown) => {
+      if (value !== undefined) obj[key] = value;
+      else if (had !== undefined) delete obj[key];
+    };
+    put(next, "model", g.model, current.model);
+    put(next, "effortLevel", g.effortLevel, current.effortLevel);
+    put(next, "env", g.env, current.env);
+    const perms: Json = { ...(isObject(next.permissions) ? next.permissions : {}) };
+    put(perms, "defaultMode", g.defaultMode, current.defaultMode);
+    put(perms, "additionalDirectories", g.additionalDirectories, current.additionalDirectories);
+    if (Object.keys(perms).length) next.permissions = perms;
+    else delete next.permissions;
   }
   if (before !== null && isDeepStrictEqual(normalized(base), normalized(next))) return before;
   if (before === null && Object.keys(next).length === 0) return null;
