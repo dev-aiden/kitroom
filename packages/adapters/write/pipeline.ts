@@ -38,6 +38,7 @@ import { readManagedMcp, readManagedRule } from "./config-store";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
+import { agentLoss, mcpLoss, skillLoss, type LossyItem } from "./lossy";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
 import { claudeSettingsPath, readManagedPermissions, removedPermissions } from "./permissions";
 import {
@@ -151,6 +152,11 @@ export type Warning =
       /** The default permission mode skips prompts (bypassPermissions / dontAsk). */
       kind: "permission-mode";
       mode: string;
+    }
+  | {
+      /** Settings of items written for Codex that Codex does not get (see lossy.ts). */
+      kind: "codex-lossy";
+      items: LossyItem[];
     }
   | {
       /** Env values written as-is into the project's shared .claude/settings.json. */
@@ -538,6 +544,25 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
         if (literal.length) warnings.push({ kind: "project-mcp-secrets", names: literal });
       }
     }
+
+    // Codex drops some settings: list them for items whose Codex output changes.
+    const changing = new Set(changes.filter((c) => c.action !== "unchanged").map((c) => c.path));
+    const lossy: LossyItem[] = [];
+    for (const a of agents) {
+      const fields = agentLoss(a);
+      if (fields.length && changing.has(join(codex.agentsDir, `${a.name}.toml`))) lossy.push({ type: "agent", name: a.name, fields });
+    }
+    for (const s of skills) {
+      const fields = skillLoss(s);
+      if (fields.length && changing.has(join(codex.skillsDir, s.name, "SKILL.md"))) lossy.push({ type: "skill", name: s.name, fields });
+    }
+    if (changing.has(codex.config)) {
+      for (const m of mcp ?? []) {
+        const fields = mcpLoss(m);
+        if (fields.length) lossy.push({ type: "mcp", name: m.name, fields });
+      }
+    }
+    if (lossy.length) warnings.push({ kind: "codex-lossy", items: lossy });
 
     if (movedPaths.length) warnings.push({ kind: "moved-commands", paths: movedPaths.sort() });
     if (removedRules.length) warnings.push({ kind: "removed-permissions", entries: removedRules });

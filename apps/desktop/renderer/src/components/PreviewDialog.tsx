@@ -84,6 +84,31 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                   return <p key={w.kind}>{t("preview.permissionMode", { mode: w.mode })}</p>;
                 case "project-settings-env":
                   return <p key={w.kind}>{t("preview.projectSettingsEnv", { names: w.names.join(", ") })}</p>;
+                case "codex-lossy":
+                  return (
+                    <div key={w.kind}>
+                      <p>{t("preview.codexLossy")}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {w.items.map((item) => (
+                          <li key={item.type + item.name}>
+                            <span className="font-semibold">
+                              {t(`preview.lossyType.${item.type}`)} {item.name}
+                            </span>
+                            {": "}
+                            {item.fields
+                              .map((f) =>
+                                f.kind === "key"
+                                  ? f.key
+                                  : f.kind === "header"
+                                    ? t("preview.lossy.header", { name: f.name })
+                                    : t(`preview.lossy.${f.kind}`),
+                              )
+                              .join(", ")}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
                 case "moved-commands":
                   return <p key={w.kind}>{t("preview.movedCommands", { paths: w.paths.map(shortPath).join(", ") })}</p>;
               }

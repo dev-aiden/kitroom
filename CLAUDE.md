@@ -54,6 +54,7 @@
 - claude.ai 동기화 스킬(`~/.claude/skills/synced`)은 쓰기 금지, 이름 `synced` 예약
 - Codex `config.toml`·`.mcp.json`은 실제 파일을 스테이징에 복사해 다른 키를 보존
 - `~/.codex/AGENTS.override.md`가 있으면 미리보기에서 경고 (Codex가 AGENTS.md 대신 읽음)
+- Codex에 안 넘어가는 설정은 미리보기 `codex-lossy` 경고 (`write/lossy.ts`, #33): 에이전트 tools·model·Claude 전용 키(color 제외), 스킬의 Codex가 못 쓰는 키, MCP SSE, `${VAR}`가 다른 글자와 섞인 헤더. Codex 쪽 파일이 바뀌는 항목만. 주장마다 `lossy.test.ts`가 실제 rulesync 출력으로 확인하므로 rulesync를 올리면 같이 본다
 - Claude Code 세션 안에서 실행된 앱은 전역 Claude MCP 변경을 막는다 (Claude Code가 세션 안 stdin 추가를 거부하므로 우회하지 않음)
 
 ### 가져오기와 보존
