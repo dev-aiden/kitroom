@@ -39,6 +39,7 @@ import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { agentLoss, mcpLoss, skillLoss, type LossyItem } from "./lossy";
+import { editedOutside, managedPartsHash } from "./managed-parts";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
 import { claudeSettingsPath, readManagedPermissions, removedPermissions } from "./permissions";
 import {
@@ -105,6 +106,8 @@ export interface Change {
   unmanagedOverwrite: boolean;
   /** Only part of a shared file changes; other settings in it are kept. */
   merged: boolean;
+  /** Kitroom wrote this file, and it was changed outside Kitroom since (applying replaces those edits). */
+  externalEdit?: boolean;
 }
 
 export type Warning =
@@ -513,6 +516,12 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       movedPaths.push(r.path);
     }
     changes.sort((a, b) => a.path.localeCompare(b.path));
+    // Files Kitroom wrote that were edited outside since: say so instead of "not created by Kitroom".
+    for (const c of changes) {
+      if (c.action === "unchanged" || !editedOutside(ctx, state, c.path, c.before)) continue;
+      c.externalEdit = true;
+      c.unmanagedOverwrite = false;
+    }
 
     // MCP: Claude Code user scope through its CLI (project scope is the .mcp.json file),
     // plus warnings for servers that would disappear.
@@ -704,6 +713,12 @@ export async function apply(ctx: PathContext, set: ChangeSet, runners: Pick<Pipe
   }
   // Unchanged files produced by this apply are owned too.
   for (const c of set.changes) if (c.action === "unchanged" && c.after !== null) state.managed[c.path] = sha256(c.after);
+  // Shared files: remember the part Kitroom manages, to notice outside edits to it.
+  for (const c of set.changes) {
+    const parts = c.after === null ? null : managedPartsHash(ctx, c.path, c.after);
+    if (parts === null) delete state.parts[c.path];
+    else state.parts[c.path] = parts;
+  }
   await writeState(ctx, state);
 
   // A moved command is done once deleted; an undo brings the file back and keeps it.
@@ -760,13 +775,21 @@ export async function undo(ctx: PathContext, id: string, runners: Pick<PipelineR
       result.skipped.push(e.path);
       continue;
     }
+    let restored: string | null = null;
     if (e.backup === null) {
       await rm(e.path, { force: true });
       await removeEmptyParents(ctx, e.path);
-    } else await writeFileAtomic(e.path, await readFile(join(dir, e.backup)));
+    } else {
+      restored = await readFile(join(dir, e.backup), "utf8");
+      await writeFileAtomic(e.path, restored);
+    }
 
     if (e.previouslyManaged === null) delete state.managed[e.path];
     else state.managed[e.path] = e.previouslyManaged;
+    // The restored text is what Kitroom wrote before only if the hashes match.
+    const parts = restored !== null && e.previouslyManaged === sha256(restored) ? managedPartsHash(ctx, e.path, restored) : null;
+    if (parts === null) delete state.parts[e.path];
+    else state.parts[e.path] = parts;
     result.restored.push(e.path);
   }
 

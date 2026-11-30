@@ -22,6 +22,8 @@ import {
   importAgents,
   importGeneral,
   importOutputStyles,
+  detectDrift,
+  adoptDrift,
   listOutputStyles,
   saveOutputStyle,
   deleteOutputStyle,
@@ -207,6 +209,14 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.deleteOutputStyle, (id: string) => deleteOutputStyle(ctx(), id));
   handle(IPC.importOutputStyles, () => importOutputStyles(ctx()));
   handle(IPC.unmanageOutputStyles, () => unmanageOutputStyles(ctx()));
+
+  handle(IPC.getDrift, () => detectDrift(ctx()));
+  // Only a path the drift check reports for this scope can be taken in.
+  handle(IPC.adoptDrift, async (path: unknown) => {
+    const c = ctx();
+    if (typeof path !== "string" || !(await detectDrift(c)).some((d) => d.path === path && d.target)) throw new Error("This file has no outside changes Kitroom can take in.");
+    await adoptDrift(c, path);
+  });
 
   handle(IPC.previewApply, async () => {
     const c = ctx();

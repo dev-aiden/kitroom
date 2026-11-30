@@ -129,6 +129,7 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                 <p className="mt-2 text-xs text-sky-300">{t(/[\\/]settings\.json$/.test(c.path) ? "preview.mergedSettings" : "preview.merged")}</p>
               )}
               {c.unmanagedOverwrite && <p className="mt-2 text-xs text-amber-300">{t("preview.unmanaged")}</p>}
+              {c.externalEdit && <p className="mt-2 text-xs text-amber-300">{t(c.action === "create" ? "preview.externalDelete" : "preview.externalEdit")}</p>}
               {open === c.path && (
                 <div className="mt-2">
                   <DiffView before={c.before} after={c.after} />

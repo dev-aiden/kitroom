@@ -147,6 +147,15 @@ Agents, Skills, Rules and MCP all work the same way.
 
 > Secrets (tokens, passwords, …) are always shown as `••••` on screen and in the preview.
 
+### Files changed outside Kitroom
+
+If you (or a tool itself) edit a file Kitroom wrote, a yellow bar appears on the editing screens: "N files Kitroom wrote were changed outside Kitroom". Applying would put Kitroom's version back, so decide first:
+
+- `Show files` lists them (changed or deleted). `See the difference` opens the preview; those files are marked there.
+- `Keep this version` makes the file's current content Kitroom's version of that agent, skill, rule, output style or Claude settings. The other tool gets it on the next apply. If both the Claude Code and the Codex copy changed, keep the one you want; the other is replaced on the next apply.
+- Otherwise the next apply replaces the edit. The edited file is backed up first, so undo brings it back.
+- For `settings.json`, `config.toml` and `.mcp.json` only the part Kitroom manages counts (Claude Code saving your theme is not reported). MCP files cannot be kept this way: edit the server in Kitroom, or use `Import` on the MCP screen.
+
 ### Where to apply: global or this project
 
 The **Apply to** bar above Agents, Skills, Rules and MCP chooses the target.

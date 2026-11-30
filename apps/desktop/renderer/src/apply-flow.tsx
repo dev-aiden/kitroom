@@ -1,10 +1,15 @@
 // Preview → apply → undo flow shared by every editing screen (agents, skills,
 // rules, MCP). One "Preview & apply" applies everything Kitroom manages.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApplySummary, ChangeSet } from "../../shared/api";
+import type { ApplySummary, ChangeSet, DriftEntry } from "../../shared/api";
 import { PreviewDialog } from "./components/PreviewDialog";
 import { errorText } from "./format";
 import { useLang, useT } from "./i18n";
+
+/** Fired after Kitroom's own copy changed outside a view (e.g. "keep this version"): views reload. */
+export const SOURCE_CHANGED = "kitroom:source-changed";
+/** A notice to show once the reloaded view's flow starts. */
+let carriedNotice: Notice | null = null;
 
 export interface Notice {
   text: string;
@@ -18,17 +23,41 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
   changed.current = onChanged;
   const lang = useLang();
   const [history, setHistory] = useState<ApplySummary[]>([]);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(() => {
+    const n = carriedNotice;
+    carriedNotice = null;
+    return n;
+  });
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ChangeSet | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const refreshHistory = useCallback(async () => setHistory(await window.kitroom.history()), []);
+  const [drift, setDrift] = useState<DriftEntry[]>([]);
+  const [driftOpen, setDriftOpen] = useState(false);
+  const refreshDrift = useCallback(async () => setDrift(await window.kitroom.getDrift()), []);
 
   useEffect(() => {
     refreshHistory().catch((e) => setError(errorText(e)));
-  }, [refreshHistory]);
+    refreshDrift().catch(() => setDrift([]));
+    // Config files changed on disk: check again.
+    return window.kitroom.onOverviewChanged(() => void refreshDrift().catch(() => setDrift([])));
+  }, [refreshHistory, refreshDrift]);
+
+  async function keepOutside(entry: DriftEntry) {
+    if (!confirm(t("drift.keepConfirm", { path: shortPath(entry.path) }))) return;
+    setError(null);
+    try {
+      await window.kitroom.adoptDrift(entry.path);
+      await refreshDrift();
+      changed.current?.();
+      carriedNotice = { text: t("drift.kept", { path: shortPath(entry.path) }) };
+      window.dispatchEvent(new Event(SOURCE_CHANGED));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
 
   async function openPreview() {
     setError(null);
@@ -61,6 +90,7 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
       }
       setPreview(null);
       await refreshHistory();
+      await refreshDrift().catch(() => setDrift([]));
       changed.current?.();
       const n = result.manifest.fileCount + result.manifest.commandCount;
       setNotice({ text: t("agents.applied", { n }), undoId: result.manifest.id });
@@ -75,6 +105,7 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
     try {
       const r = await window.kitroom.undo(id);
       await refreshHistory();
+      await refreshDrift().catch(() => setDrift([]));
       changed.current?.();
       setNotice({
         text:
@@ -108,6 +139,37 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
         </div>
       )}
       {error && <div className="border-b border-red-900 bg-red-950/50 px-5 py-2 text-xs text-red-300">{error}</div>}
+      {drift.length > 0 && (
+        <div className="border-b border-amber-900 bg-amber-950/40 px-5 py-2 text-xs text-amber-200">
+          <div className="flex items-center gap-3">
+            <span>{t("drift.banner", { n: drift.length })}</span>
+            <button className="text-sky-300 hover:underline" onClick={() => setDriftOpen(!driftOpen)}>
+              {driftOpen ? t("drift.hide") : t("drift.show")}
+            </button>
+            <button className="text-sky-300 hover:underline" onClick={openPreview} disabled={busy}>
+              {t("drift.diff")}
+            </button>
+          </div>
+          {driftOpen && (
+            <ul className="mt-2 space-y-1">
+              {drift.map((d) => (
+                <li key={d.path} className="flex items-center gap-2">
+                  <span className="break-all font-mono">{shortPath(d.path)}</span>
+                  <span className="shrink-0 text-amber-300/80">{t(d.status === "deleted" ? "drift.deleted" : "drift.modified")}</span>
+                  {d.target ? (
+                    <button className="ml-auto shrink-0 text-sky-300 hover:underline" onClick={() => keepOutside(d)}>
+                      {t("drift.keep")}
+                    </button>
+                  ) : (
+                    <span className="ml-auto shrink-0 text-neutral-500">{t(d.status === "deleted" ? "drift.recreated" : "drift.noKeep")}</span>
+                  )}
+                </li>
+              ))}
+              <li className="pt-1 text-neutral-400">{t("drift.help")}</li>
+            </ul>
+          )}
+        </div>
+      )}
     </>
   );
 

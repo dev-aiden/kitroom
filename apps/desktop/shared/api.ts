@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { ChangeSet, CommandTool, ItemImportResult, LegacyCommand, McpImportResult, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { Change, ChangeSet, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { Change, ChangeSet, DriftEntry, DriftTarget, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -172,6 +172,10 @@ export interface KitroomApi {
   apply(previewId: string): Promise<ApplyResult>;
   undo(applyId: string): Promise<UndoResult>;
   history(): Promise<ApplySummary[]>;
+  /** Files Kitroom wrote in the current scope that were changed outside Kitroom since. */
+  getDrift(): Promise<DriftEntry[]>;
+  /** Makes the file's current content Kitroom's version of its item ("keep this version"). */
+  adoptDrift(path: string): Promise<void>;
 
 
   /** Chooses where agents, skills, rules and MCP are read from and written to. */
@@ -239,6 +243,8 @@ export const IPC = {
   deleteOutputStyle: "forge:delete-output-style",
   importOutputStyles: "forge:import-output-styles",
   unmanageOutputStyles: "forge:unmanage-output-styles",
+  getDrift: "forge:get-drift",
+  adoptDrift: "forge:adopt-drift",
   previewApply: "forge:preview",
   apply: "forge:apply",
   undo: "forge:undo",

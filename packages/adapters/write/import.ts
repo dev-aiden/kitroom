@@ -113,6 +113,17 @@ export interface ItemImportResult {
 
 const scopeOf = (ctx: PathContext) => (ctx.project ? "project" : "global");
 
+/** Imports a single item from one tool only (taking an outside edit into Kitroom, see drift.ts). */
+export interface ImportOnly {
+  name: string;
+  tool: ToolId;
+}
+
+function pick<T extends { name: string }>(found: [ToolId, T[]][], only?: ImportOnly): [ToolId, T[]][] {
+  if (!only) return found;
+  return found.map(([tool, items]) => [tool, tool === only.tool ? items.filter((x) => x.name === only.name) : []]);
+}
+
 /** Same-named items from both tools, Claude first. Invalid names are reported, not imported. */
 function groupByName<T extends { name: string }>(
   found: [ToolId, T[]][],
@@ -145,13 +156,16 @@ const finish = (r: ItemImportResult): ItemImportResult => ({
  * Starts managing the agents that already exist in the scope (Claude Code
  * `agents/*.md`, Codex `agents/*.toml`). Tool-specific fields are kept as extras.
  */
-export async function importAgents(ctx: PathContext): Promise<ItemImportResult> {
+export async function importAgents(ctx: PathContext, only?: ImportOnly): Promise<ItemImportResult> {
   const scope = scopeOf(ctx);
   const inScope = (list: Agent[]) => list.filter((a) => a.source.scope === scope);
-  const found: [ToolId, Agent[]][] = [
-    ["claude", inScope((await readClaude(ctx)).agents)],
-    ["codex", inScope((await readCodex(ctx)).agents)],
-  ];
+  const found = pick(
+    [
+      ["claude", inScope((await readClaude(ctx)).agents)],
+      ["codex", inScope((await readCodex(ctx)).agents)],
+    ],
+    only,
+  );
   const result: ItemImportResult = { added: [], conflicts: [], skipped: [] };
   const groups = groupByName(found, new Set((await listAgents(ctx)).map((a) => a.name)), result.skipped);
 
@@ -230,13 +244,16 @@ async function skillFiles(dir: string): Promise<string[] | ImportSkipReason> {
  * `skills/<name>/`, Codex `.agents/skills/<name>/`), bundled files included.
  * Claude's claude.ai-synced skills are never imported.
  */
-export async function importSkills(ctx: PathContext): Promise<ItemImportResult> {
+export async function importSkills(ctx: PathContext, only?: ImportOnly): Promise<ItemImportResult> {
   const scope = scopeOf(ctx);
   const inScope = (list: Skill[]) => list.filter((s) => s.source.scope === scope && s.extra.managedBy !== "claude.ai");
-  const found: [ToolId, Skill[]][] = [
-    ["claude", inScope((await readClaude(ctx)).skills)],
-    ["codex", inScope((await readCodex(ctx)).skills)],
-  ];
+  const found = pick(
+    [
+      ["claude", inScope((await readClaude(ctx)).skills)],
+      ["codex", inScope((await readCodex(ctx)).skills)],
+    ],
+    only,
+  );
   const result: ItemImportResult = { added: [], conflicts: [], skipped: [] };
   // Codex still reads ~/.codex/skills, but Kitroom writes ~/.agents/skills: importing would duplicate.
   const legacy = codexPaths(ctx).global.legacySkillsDir;

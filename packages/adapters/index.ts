@@ -90,3 +90,4 @@ export {
   unmanageOutputStyles,
   type OutputStyleImportResult,
 } from "./write/claude-output-styles";
+export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";

@@ -4,6 +4,7 @@ import type { AppSettings, Overview, UpdateInfo, WriteScope } from "../../shared
 import { ItemDetail } from "./components/ItemDetail";
 import { ItemList } from "./components/ItemList";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { SOURCE_CHANGED } from "./apply-flow";
 import { errorText, makeShortPath } from "./format";
 import { I18nProvider, resolveLanguage, useLang, useT } from "./i18n";
 import { ThemeProvider, useResolvedTheme } from "./theme";
@@ -103,6 +104,14 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   useEffect(() => {
     if (project !== undefined) void load(project);
   }, [project, load]);
+
+  // Kitroom's own copy changed outside the open view ("keep this version"): reload it.
+  const [sourceEpoch, setSourceEpoch] = useState(0);
+  useEffect(() => {
+    const bump = () => setSourceEpoch((n) => n + 1);
+    window.addEventListener(SOURCE_CHANGED, bump);
+    return () => window.removeEventListener(SOURCE_CHANGED, bump);
+  }, []);
 
   // Live updates pushed by the main process when config files change on disk.
   useEffect(
@@ -220,11 +229,11 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
         <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
-      {view === "agents" && <ManagedView key={`agent-${scope}-${project}`} kind="agent" shortPath={homePath} />}
-      {view === "skills" && <ManagedView key={`skill-${scope}-${project}`} kind="skill" shortPath={homePath} />}
-      {view === "rules" && <RulesView key={`rules-${scope}-${project}`} shortPath={homePath} />}
-      {view === "mcp" && <McpView key={`mcp-${scope}-${project}`} shortPath={homePath} />}
-      {view === "claude" && claudeShown && <ClaudeSettingsView key={`claude-${scope}-${project}`} scope={scope} shortPath={homePath} />}
+      {view === "agents" && <ManagedView key={`agent-${scope}-${project}-${sourceEpoch}`} kind="agent" shortPath={homePath} />}
+      {view === "skills" && <ManagedView key={`skill-${scope}-${project}-${sourceEpoch}`} kind="skill" shortPath={homePath} />}
+      {view === "rules" && <RulesView key={`rules-${scope}-${project}-${sourceEpoch}`} shortPath={homePath} />}
+      {view === "mcp" && <McpView key={`mcp-${scope}-${project}-${sourceEpoch}`} shortPath={homePath} />}
+      {view === "claude" && claudeShown && <ClaudeSettingsView key={`claude-${scope}-${project}-${sourceEpoch}`} scope={scope} shortPath={homePath} />}
 
       {/* Kept mounted so running CLIs survive switching views. */}
       <TerminalView

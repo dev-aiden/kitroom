@@ -333,14 +333,19 @@ export async function deleteSkill(ctx: PathContext, name: string): Promise<void>
 export interface ForgeState {
   /** Absolute path → sha256 of the content Kitroom last wrote. */
   managed: Record<string, string>;
+  /**
+   * Shared files only (settings.json, config.toml, .mcp.json): fingerprint of the
+   * part Kitroom manages, as last written (see managed-parts.ts).
+   */
+  parts: Record<string, string>;
 }
 
 export async function readState(ctx: PathContext): Promise<ForgeState> {
   try {
     const parsed = JSON.parse(await readFile(forgePaths(ctx).state, "utf8")) as Partial<ForgeState>;
-    return { managed: parsed.managed ?? {} };
+    return { managed: parsed.managed ?? {}, parts: parsed.parts ?? {} };
   } catch {
-    return { managed: {} };
+    return { managed: {}, parts: {} };
   }
 }
 

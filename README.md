@@ -67,6 +67,7 @@ Full guide: **[English](docs/usage.md)** · **[한국어](docs/ko/사용법.md)*
 - No AI API calls, no API key field.
 - CLI login, token and auth files are never read, copied or sent.
 - Every write shows a diff first and is backed up to `~/.kitroom/backups/`; undo is always available.
+- Files Kitroom wrote that were changed outside Kitroom are reported before the next apply, so you can keep the outside version instead.
 - Secrets in MCP settings and in Claude Code `settings.json` (`env`, hook headers and similar values) are masked in the UI.
 - Before applying hooks, the preview lists every command Claude Code will run on its own.
 - Network: only `GET https://api.github.com/repos/dev-aiden/kitroom/releases/latest` on launch, which can be turned off in Settings.

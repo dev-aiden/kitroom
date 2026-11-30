@@ -65,6 +65,13 @@
 - 명시적인 빈 `tools: []`(도구 없음)는 생략(모든 도구)과 다르므로 `claudeExtra`로 보존
 - 같은 이름이 두 도구에서 다르면 Claude Code 쪽을 가져오고 알린다
 
+### Kitroom 밖에서 바뀐 파일 (`write/drift.ts`, `write/managed-parts.ts`, #43)
+- `state.json`의 `managed`(마지막으로 쓴 내용의 해시)와 지금 파일을 비교. 공유 파일(settings.json·config.toml·.mcp.json)은 Kitroom이 관리하는 부분의 지문(`parts`)만 비교한다 — Claude Code가 theme 등을 저장하므로. 지문이 없는(이전 버전이 쓴) 공유 파일은 알리지 않음
+- 적용 때 `parts`를 기록하고, 되돌리기는 복원한 내용이 예전에 Kitroom이 쓴 것과 같을 때만 지문을 되살린다
+- 미리보기: 그런 파일은 "Kitroom이 만들지 않은 파일" 대신 `externalEdit` 표시
+- "이 내용 유지"(`adoptDrift`): 그 도구의 파일 하나만 다시 가져와(`importAgents/importSkills`의 `only`) 다른 도구 쪽 설정·대상은 유지. 규칙·출력 스타일은 내용 그대로, settings.json은 관리 중인 부분(권한·hooks·일반)을 다시 가져온다. MCP 파일은 지원하지 않음. 가져온 뒤 그 파일을 Kitroom이 쓴 것으로 기록
+- 메인 프로세스는 `detectDrift`가 지금 알리는 경로만 `adoptDrift`로 받는다
+
 ### 명령 → 스킬 옮기기 (`write/commands.ts`)
 - Claude Code는 커스텀 명령을 스킬로 합쳤고 Codex는 커스텀 프롬프트를 deprecated 했으므로, 명령을 별도 종류로 관리하지 않고 스킬로 옮기는 기능만 둔다 (#20)
 - 읽기: Claude `~/.claude/commands`(공식 문서에 없음 → `verified: false`)·`.claude/commands`, Codex `~/.codex/prompts`(전역만). 하위 폴더 명령·같은 이름 스킬·스킬이 못 지키는 frontmatter는 옮기지 않음
