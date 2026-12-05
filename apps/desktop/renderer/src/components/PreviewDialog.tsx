@@ -109,6 +109,21 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                       </ul>
                     </div>
                   );
+                case "hardcoded-tokens":
+                  return (
+                    <div key={w.kind}>
+                      <p>{t("preview.hardcodedTokens")}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {w.files.map((f) => (
+                          <li key={f.path}>
+                            <span className="font-mono">{shortPath(f.path)}</span>: {f.kinds.map((k) => t(`preview.token.${k}`)).join(", ")}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                case "env-not-ignored":
+                  return <p key={w.kind}>{t("preview.envNotIgnored", { files: w.files.join(", ") })}</p>;
                 case "moved-commands":
                   return <p key={w.kind}>{t("preview.movedCommands", { paths: w.paths.map(shortPath).join(", ") })}</p>;
               }

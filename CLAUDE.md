@@ -121,7 +121,10 @@
 
 ### 비밀값
 - MCP의 env·headers·인자·URL 쿼리는 렌더러로 보낼 때 가린다. 가려진 값을 그대로 저장하면 원래 값 유지
-- 원본 `mcp.jsonc`와 백업은 0600. 프로젝트 `.mcp.json`에 값이 그대로 들어가면 미리보기에서 경고
+- 원본 `mcp.jsonc`와 백업은 0600. 프로젝트 `.mcp.json`에 값이 그대로 들어가면 미리보기에서 경고 (env·headers, 가리기 규칙에 걸리는 인자·URL 쿼리; `${VAR}`는 제외 — `mcpHasLiteralSecret`)
+- 미리보기 `hardcoded-tokens` (`write/secret-lint.ts`, #44): 접두사가 정해진 토큰 형식(GitHub·Anthropic·OpenAI·AWS·Slack·Google·GitLab·Stripe·npm·개인 키)이 새로 들어가는 파일. 종류와 경로만 알리고 값은 경고에 넣지 않는다. 이미 파일에 있던 토큰은 알리지 않음. 전역의 settings.json·config.toml은 MCP·env 비밀값을 일부러 두는 곳이라 제외, 프로젝트는 모든 파일
+- 미리보기 `env-not-ignored`: git 프로젝트 루트의 `.env`·`.env.*`(예시 파일 제외)가 루트 `.gitignore`·`.git/info/exclude`에 걸리지 않으면 경고. 하위 폴더 .gitignore·전역 excludesFile은 보지 않으며 git을 실행하지 않는다
+- 테스트에서 토큰 모양 문자열은 실행 중에 만든다(저장소에 토큰처럼 보이는 글자를 두지 않음)
 
 ### 프로젝트 단위 쓰기
 - 원본은 `~/.kitroom/projects/<이름-해시>/`(내 컴퓨터에만), 결과 파일만 프로젝트 안에 생긴다

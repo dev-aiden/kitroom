@@ -40,7 +40,8 @@ import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-gen
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
 import { agentLoss, mcpLoss, skillLoss, type LossyItem } from "./lossy";
-import { editedOutside, managedPartsHash } from "./managed-parts";
+import { editedOutside, managedPartsHash, sharedFiles } from "./managed-parts";
+import { mcpHasLiteralSecret, newTokens, unignoredEnvFiles, type TokenKind } from "./secret-lint";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
 import { claudeSettingsPath, readManagedPermissions, removedPermissions } from "./permissions";
 import {
@@ -166,6 +167,16 @@ export type Warning =
       /** Env values written as-is into the project's shared .claude/settings.json. */
       kind: "project-settings-env";
       names: string[];
+    }
+  | {
+      /** Tokens in well-known formats (GitHub, Anthropic, AWS, ...) newly written into files. Kinds only, never values. */
+      kind: "hardcoded-tokens";
+      files: { path: string; kinds: TokenKind[] }[];
+    }
+  | {
+      /** Project .env files that git does not ignore (root .gitignore / .git/info/exclude). */
+      kind: "env-not-ignored";
+      files: string[];
     };
 
 export interface ChangeSet {
@@ -571,7 +582,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       const mcpFiles = new Set(mcpMergedFiles(ctx));
       if (project && changes.some((c) => mcpFiles.has(c.path) && c.action !== "unchanged")) {
         warnings.push({ kind: "project-mcp" });
-        const literal = mcp.filter((s) => hasLiteralSecret(s.env) || hasLiteralSecret(s.headers)).map((s) => s.name);
+        const literal = mcp.filter(mcpHasLiteralSecret).map((s) => s.name);
         if (literal.length) warnings.push({ kind: "project-mcp-secrets", names: literal });
       }
     }
@@ -605,6 +616,20 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       warnings.push({ kind: "project-settings-env", names: literalEnvNames(general?.env) });
     }
 
+    // Tokens in well-known formats newly written into files. Globally, settings.json and
+    // config.toml hold MCP / env secrets on purpose; every project file may be committed.
+    const shared = sharedFiles(ctx);
+    const secretHome = new Set(project ? [] : [shared.settings, shared.codexConfig]);
+    const tokenFiles = changes
+      .filter((c) => c.action !== "unchanged" && c.after !== null && !secretHome.has(c.path))
+      .map((c) => ({ path: c.path, kinds: newTokens(c.before, c.after!) }))
+      .filter((f) => f.kinds.length);
+    if (tokenFiles.length) warnings.push({ kind: "hardcoded-tokens", files: tokenFiles });
+    if (project && changing.size) {
+      const envFiles = await unignoredEnvFiles(ctx.project);
+      if (envFiles.length) warnings.push({ kind: "env-not-ignored", files: envFiles });
+    }
+
     if (rule?.targets.includes("codex") && (await readOrNull(codex.overrideRulesFile)) !== null) {
       warnings.push({ kind: "codex-rule-override", path: codex.overrideRulesFile });
     }
@@ -633,10 +658,6 @@ function parseJsonObject(text: string | null): { mcpServers?: Record<string, unk
 }
 
 /** A value written as-is (not an environment reference like ${TOKEN}). */
-function hasLiteralSecret(record?: Record<string, string>): boolean {
-  return Object.values(record ?? {}).some((v) => v.trim() !== "" && !/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim()) && !/^Bearer \$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim()));
-}
-
 function newApplyId(): string {
   // Sortable by time, unique, file-name safe.
   return `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;

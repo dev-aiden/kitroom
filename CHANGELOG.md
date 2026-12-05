@@ -7,6 +7,8 @@
 
 - MCP: servers your tools cannot start are marked — a stdio command not on PATH, a command file that does not exist, or a URL that is not http(s). Nothing is run to check.
 - Claude settings → Permissions: rules that never take effect are struck through with the reason — a rule Claude Code never reaches because an earlier list (Deny, then Ask, then Allow) already matches it, or one a broader rule in the same list already covers.
+- Preview: warns when a file would get a token in a well-known format (GitHub, Anthropic, OpenAI, AWS, Slack, Google, GitLab, Stripe, npm, private keys), showing only the kind and the file. Global `settings.json` and `config.toml` are skipped because they hold MCP and env secrets on purpose.
+- Preview (project): warns about root `.env` files that `.gitignore` does not ignore, and the project MCP secret warning now also covers secret-looking arguments and URL query values.
 
 ## [0.2.0]
 

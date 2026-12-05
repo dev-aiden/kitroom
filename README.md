@@ -70,6 +70,7 @@ Full guide: **[English](docs/usage.md)** · **[한국어](docs/ko/사용법.md)*
 - Every write shows a diff first and is backed up to `~/.kitroom/backups/`; undo is always available.
 - Files Kitroom wrote that were changed outside Kitroom are reported before the next apply, so you can keep the outside version instead.
 - Secrets in MCP settings and in Claude Code `settings.json` (`env`, hook headers and similar values) are masked in the UI.
+- The preview warns when a token in a well-known format (GitHub, Anthropic, AWS, …) would be written into a file, and, in a project, when a `.env` file is not in `.gitignore`.
 - Before applying hooks, the preview lists every command Claude Code will run on its own.
 - Network: only `GET https://api.github.com/repos/dev-aiden/kitroom/releases/latest` on launch, which can be turned off in Settings.
 

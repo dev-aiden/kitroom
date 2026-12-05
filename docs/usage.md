@@ -30,6 +30,7 @@ Kitroom is a free, open-source desktop app (macOS · Windows · Linux) for creat
 | Does it send anything over the internet? | **No.** The only network request is the "check for new versions" lookup (asks GitHub for the latest version number), which you can turn off in Settings. No accounts, no servers, no usage statistics. |
 | What if it breaks my config? | Before writing, it shows **exactly what will change**, backs up the originals, and lets you **undo** at any time. |
 | What if I edit a file after previewing? | Applying re-checks every file and **refuses** if anything changed since the preview. Undo never overwrites files you edited yourself. |
+| What if I paste a token by mistake? | The preview warns when a file would get a token in a well-known format (GitHub, Anthropic, OpenAI, AWS, Slack, Google, GitLab, Stripe, npm, private keys), naming only the kind and the file. In a project it also warns about MCP values written as-is (env, headers, secret-looking arguments and URL queries) and about root `.env` files that `.gitignore` does not ignore. |
 
 ---
 
