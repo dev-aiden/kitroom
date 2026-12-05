@@ -170,6 +170,19 @@ The **Apply to** bar above Agents, Skills, Rules and MCP chooses the target.
 - Global and project items are **separate lists**.
 - Project originals stay on your computer (`~/.kitroom/projects/`); only the files the tools read are written into the project.
 
+### Share settings as a bundle
+
+`Export bundle…` at the right of the **Apply to** bar saves chosen items of the current scope (global or this project) in one `.kitroom.json` file, for a teammate or another computer.
+
+1. Give the bundle a name (and a description if you like).
+2. Tick the items: agents, skills (with their files), rules, MCP servers, permissions, hooks, general settings, output styles and keybindings. Everything that can be exported is ticked.
+3. `Save … item(s)…` and choose where to save.
+
+Secrets stay on your computer:
+- Values that hold secrets become `${VAR}` references, and the dialog shows which: MCP environment variables, headers, secret-looking arguments (`--api-key=…`) and URL query values; environment variables in Claude general settings; hook environment variables, headers and secret-looking fields. Whoever imports the bundle fills them in.
+- An item that still contains a token in a well-known format (GitHub, Anthropic, AWS, …), for example in an agent's instructions or a hook command, cannot be ticked. Remove the token from the item first.
+- The finished file is checked once more and not saved if a token is found.
+
 ---
 
 ## 6. Screens

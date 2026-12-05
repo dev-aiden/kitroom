@@ -5,7 +5,8 @@
 // The renderer never sends paths or file contents to write. It asks for a
 // preview, gets back a masked copy with an id, and can only apply a preview
 // the main process made. Secrets in MCP config never reach the renderer.
-import { utilityProcess, type IpcMainInvokeEvent, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, utilityProcess, type IpcMainInvokeEvent, ipcMain } from "electron";
+import { writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,6 +29,8 @@ import {
   saveManagedKeybindings,
   unmanageKeybindings,
   adoptDrift,
+  buildBundle,
+  bundleCandidates,
   checkMcpServers,
   listOutputStyles,
   saveOutputStyle,
@@ -61,6 +64,7 @@ import {
   unmanageMcp,
   unmanagePermissions,
   unmanageRule,
+  type BundleItemRef,
   type ChangeSet,
   type ClaudeCliRunner,
   type PathContext,
@@ -192,6 +196,27 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   );
   handle(IPC.deleteMcp, (name: string) => deleteMcpServer(ctx(), name));
   handle(IPC.importMcp, () => importMcp(ctx()));
+  handle(IPC.bundleCandidates, () => bundleCandidates(ctx()));
+  handle(IPC.exportBundle, async (items: unknown, meta: unknown) => {
+    if (!Array.isArray(items)) throw new Error("bad items");
+    const refs = items.filter((x): x is BundleItemRef => Boolean(x) && typeof x === "object" && typeof (x as BundleItemRef).kind === "string" && typeof (x as BundleItemRef).id === "string");
+    const m = meta && typeof meta === "object" ? (meta as { name?: unknown; description?: unknown }) : {};
+    const bundle = await buildBundle(ctx(), refs, {
+      name: typeof m.name === "string" ? m.name.slice(0, 200) : "",
+      description: typeof m.description === "string" ? m.description.slice(0, 2000) : undefined,
+    });
+    const slug = bundle.name.replace(/[^A-Za-z0-9가-힣_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "kitroom-settings";
+    const options = {
+      title: "Export settings bundle",
+      defaultPath: join(app.getPath("downloads"), `${slug}.kitroom.json`),
+      filters: [{ name: "Kitroom bundle", extensions: ["json"] }],
+    };
+    const win = BrowserWindow.getFocusedWindow();
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return null;
+    await writeFile(result.filePath, `${JSON.stringify(bundle, null, 2)}\n`);
+    return result.filePath;
+  });
   // Looks commands up on the login shell's PATH; only server names and problem kinds go back.
   handle(IPC.checkMcp, async () => {
     const c = ctx();

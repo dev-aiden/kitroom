@@ -73,6 +73,12 @@
 - "이 내용 유지"(`adoptDrift`): 그 도구의 파일 하나만 다시 가져와(`importAgents/importSkills`의 `only`) 다른 도구 쪽 설정·대상은 유지. 규칙·출력 스타일은 내용 그대로, settings.json은 관리 중인 부분(권한·hooks·일반)을 다시 가져온다. MCP 파일은 지원하지 않음. 가져온 뒤 그 파일을 Kitroom이 쓴 것으로 기록
 - 메인 프로세스는 `detectDrift`가 지금 알리는 경로만 `adoptDrift`로 받는다
 
+### 설정 묶음 (`write/bundle.ts`, #26 내보내기)
+- 형식: `{format: "kitroom-bundle", version: 1, name, description?, createdAt, items, files, secrets}`. `files`는 Kitroom 원본 파일을 `source/` 아래 POSIX 경로로 그대로 담는다(rulesync 원본·Claude 전용 저장본) — 가져올 때 변환이 필요 없고 모든 필드가 보존된다. MCP는 고른 서버만 모아 `mcp.jsonc` 하나로 만든다
+- 비밀값은 `${VAR}` 참조로 바꾸고 `secrets`에 (항목, 위치, 변수 이름)만 남긴다: MCP env(키 이름 그대로)·headers(`Bearer `는 유지)·가리기 규칙에 걸리는 인자·URL의 사용자/비밀번호와 비밀값 이름의 쿼리, 일반 설정 env, hooks의 env·headers·url·비밀값 이름 필드. 값은 렌더러로도 가지 않는다
+- 알려진 형식의 토큰(`findTokens`)이 남은 항목은 내보내기 불가, 완성된 묶음 전체를 한 번 더 검사해 토큰이 있으면 거부. 에이전트 frontmatter 등 다른 곳의 일반 문자열 비밀값은 토큰 형식이 아니면 걸러지지 않는다
+- 범위는 지금 적용 대상(전역/프로젝트). 저장 위치는 메인 프로세스의 저장 대화상자로만 정한다
+
 ### 명령 → 스킬 옮기기 (`write/commands.ts`)
 - Claude Code는 커스텀 명령을 스킬로 합쳤고 Codex는 커스텀 프롬프트를 deprecated 했으므로, 명령을 별도 종류로 관리하지 않고 스킬로 옮기는 기능만 둔다 (#20)
 - 읽기: Claude `~/.claude/commands`(공식 문서에 없음 → `verified: false`)·`.claude/commands`, Codex `~/.codex/prompts`(전역만). 하위 폴더 명령·같은 이름 스킬·스킬이 못 지키는 frontmatter는 옮기지 않음

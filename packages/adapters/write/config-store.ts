@@ -83,7 +83,7 @@ export function codexExtraFrom(extra: Record<string, unknown>, enabled: boolean)
   return Object.keys(out).length ? out : undefined;
 }
 
-function toRulesyncEntry(s: ManagedMcpServer): Record<string, unknown> {
+export function toRulesyncEntry(s: ManagedMcpServer): Record<string, unknown> {
   // Codex extras first so modeled fields always win. Only the Codex output reads them
   // (Claude Code is changed through its CLI from the modeled fields).
   const { enabled, ...extra } = s.codexExtra ?? {};

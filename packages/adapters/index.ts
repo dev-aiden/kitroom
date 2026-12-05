@@ -90,6 +90,15 @@ export {
   unmanageOutputStyles,
   type OutputStyleImportResult,
 } from "./write/claude-output-styles";
+export {
+  buildBundle,
+  bundleCandidates,
+  type BundleCandidate,
+  type BundleItemKind,
+  type BundleItemRef,
+  type BundleSecret,
+  type KitroomBundle,
+} from "./write/bundle";
 export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/mcp-check";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";
