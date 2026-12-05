@@ -99,6 +99,16 @@ export {
   type BundleSecret,
   type KitroomBundle,
 } from "./write/bundle";
+export {
+  choiceKey,
+  commitBundleImport,
+  parseBundle,
+  planBundleImport,
+  type BundleChoice,
+  type BundleChoices,
+  type BundleImportItem,
+  type BundleImportPlan,
+} from "./write/bundle-import";
 export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/mcp-check";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";

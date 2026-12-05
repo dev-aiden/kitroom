@@ -183,6 +183,18 @@ Secrets stay on your computer:
 - An item that still contains a token in a well-known format (GitHub, Anthropic, AWS, …), for example in an agent's instructions or a hook command, cannot be ticked. Remove the token from the item first.
 - The finished file is checked once more and not saved if a token is found.
 
+To import a bundle someone shared, click `Import bundle…` in the same bar and choose the file. It goes into the current scope:
+
+1. Each item shows **New**, **Adds** (permissions, hooks, general settings and keybindings are merged into yours), **Differs** or **Already the same**. `Show changes` shows the difference.
+2. Untick what you do not want. For an item that **Differs**, tick `Replace mine with the bundle's` (or, for merged items, `Where both set a value, use the bundle's`); otherwise yours is kept.
+3. Type the values the sender left out (shown as `${VAR}`), or leave them empty to keep the reference and set the environment variable yourself.
+4. `Import … item(s)`.
+
+- Importing changes only Kitroom's lists. Your tools change with the next `Preview & apply`, with the usual diff, backup and undo.
+- If Kitroom does not manage MCP servers, permissions, hooks, general settings, keybindings or the rule yet, what your tools use now is imported first, so the bundle adds to it instead of replacing it.
+- The dialog lists commands Claude Code would run on its own (hooks, the status line). Import only bundles from people you trust.
+- A bundle can only contain Kitroom's own items; files with other paths are refused. Keybindings can only be imported globally.
+
 ---
 
 ## 6. Screens

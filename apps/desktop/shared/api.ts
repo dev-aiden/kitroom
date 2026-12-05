@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { BundleCandidate, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -140,6 +140,15 @@ export interface KitroomApi {
   bundleCandidates(): Promise<BundleCandidate[]>;
   /** Builds a bundle of the chosen items and asks where to save it. Resolves to the saved path, or null if cancelled. */
   exportBundle(items: BundleItemRef[], meta: { name: string; description?: string }): Promise<string | null>;
+  /** Asks for a bundle file and plans importing it into the current scope. Null if cancelled. */
+  openBundle(): Promise<{ id: string; plan: BundleImportPlan } | null>;
+  /** Plans again with other choices. */
+  planBundle(id: string, choices: BundleChoices): Promise<BundleImportPlan>;
+  /**
+   * Imports the chosen items into Kitroom's originals (the tools change on the next apply).
+   * `secrets` maps `kind:id:VARIABLE` to a typed value; empty keeps the ${VAR} reference.
+   */
+  importBundle(id: string, choices: BundleChoices, secrets: Record<string, string>, token: string): Promise<{ items: BundleItemRef[] }>;
 
   /** Claude Code permission rules managed by Kitroom (current scope), or null if not managed. */
   getPermissions(): Promise<ManagedPermissions | null>;
@@ -242,6 +251,9 @@ export const IPC = {
   checkMcp: "forge:check-mcp",
   bundleCandidates: "forge:bundle-candidates",
   exportBundle: "forge:export-bundle",
+  openBundle: "forge:open-bundle",
+  planBundle: "forge:plan-bundle",
+  importBundle: "forge:import-bundle",
   getPermissions: "forge:get-permissions",
   savePermissions: "forge:save-permissions",
   importPermissions: "forge:import-permissions",

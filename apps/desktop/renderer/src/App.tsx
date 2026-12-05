@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "@kitroom/model";
-import type { AppSettings, Overview, UpdateInfo, WriteScope } from "../../shared/api";
+import type { AppSettings, BundleImportPlan, Overview, UpdateInfo, WriteScope } from "../../shared/api";
 import { ItemDetail } from "./components/ItemDetail";
 import { ItemList } from "./components/ItemList";
 import { ExportDialog } from "./components/ExportDialog";
+import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SOURCE_CHANGED } from "./apply-flow";
 import { errorText, makeShortPath } from "./format";
@@ -55,7 +56,17 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [view, setView] = useState<View>("overview");
   const [showSettings, setShowSettings] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [exported, setExported] = useState<string | null>(null);
+  const [bundleNote, setBundleNote] = useState<string | null>(null);
+  const [importing, setImporting] = useState<{ id: string; plan: BundleImportPlan } | null>(null);
+
+  async function openBundle() {
+    try {
+      const opened = await window.kitroom.openBundle();
+      if (opened) setImporting(opened);
+    } catch (e) {
+      setBundleNote(errorText(e));
+    }
+  }
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
 
   // Once per launch, and when the setting is turned on.
@@ -229,7 +240,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {error && <div className="border-b border-red-900 bg-red-950/50 px-4 py-2 text-xs text-red-300">{error}</div>}
 
       {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude") && (
-        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} exported={exported} onDismissExported={() => setExported(null)} />
+        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
       {view === "agents" && <ManagedView key={`agent-${scope}-${project}-${sourceEpoch}`} kind="agent" shortPath={homePath} />}
@@ -300,7 +311,20 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
           onClose={() => setExporting(false)}
           onSaved={(path) => {
             setExporting(false);
-            setExported(path);
+            setBundleNote(t("bundle.saved", { path: homePath(path) }));
+          }}
+        />
+      )}
+      {importing && (
+        <ImportDialog
+          id={importing.id}
+          initial={importing.plan}
+          scope={scope}
+          onClose={() => setImporting(null)}
+          onImported={(n) => {
+            setImporting(null);
+            setBundleNote(t("bundle.imported", { n }));
+            window.dispatchEvent(new Event(SOURCE_CHANGED));
           }}
         />
       )}
@@ -322,17 +346,19 @@ function ScopeBar({
   shortPath,
   onChange,
   onExport,
-  exported,
-  onDismissExported,
+  onImport,
+  note,
+  onDismissNote,
 }: {
   scope: WriteScope;
   project: string | null;
   shortPath(path: string): string;
   onChange(scope: WriteScope): void;
   onExport(): void;
-  /** Path of the bundle just saved, shown until dismissed. */
-  exported: string | null;
-  onDismissExported(): void;
+  onImport(): void;
+  /** Result of the last bundle export / import, shown until dismissed. */
+  note: string | null;
+  onDismissNote(): void;
 }) {
   const t = useT();
   const option = (value: WriteScope, label: string, disabled = false) => (
@@ -356,12 +382,15 @@ function ScopeBar({
       <span className="truncate text-xs text-neutral-500">
         {scope === "project" ? t("writeScope.projectNote") : project ? t("writeScope.globalNote") : t("writeScope.pickHint")}
       </span>
-      {exported && (
-        <button className="ml-auto shrink-0 truncate text-xs text-emerald-400" title={t("action.dismiss")} onClick={onDismissExported}>
-          {t("bundle.saved", { path: shortPath(exported) })}
+      {note && (
+        <button className="ml-auto min-w-0 shrink truncate text-xs text-emerald-400" title={t("action.dismiss")} onClick={onDismissNote}>
+          {note}
         </button>
       )}
-      <button className={`btn shrink-0 py-0.5 text-xs ${exported ? "" : "ml-auto"}`} onClick={onExport}>
+      <button className={`btn shrink-0 py-0.5 text-xs ${note ? "" : "ml-auto"}`} onClick={onImport}>
+        {t("bundle.importButton")}
+      </button>
+      <button className="btn shrink-0 py-0.5 text-xs" onClick={onExport}>
         {t("bundle.export")}
       </button>
     </div>
