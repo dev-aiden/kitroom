@@ -48,6 +48,7 @@
 | 권한 | `~/.claude/settings.json` (Claude Code만, Codex는 #49) | `.claude/settings.json` |
 | hooks | `~/.claude/settings.json`의 `hooks` (Claude Code만, Codex는 #50) | `.claude/settings.json` |
 | 출력 스타일 | `~/.claude/output-styles/*.md` | `.claude/output-styles/*.md` |
+| 단축키 | `~/.claude/keybindings.json` (Claude Code만) | 없음 (Claude Code가 전역만 읽음) |
 | 일반 설정 | `~/.claude/settings.json`의 model·effortLevel·outputStyle·env·statusLine·permissions.defaultMode·additionalDirectories | `.claude/settings.json` |
 | MCP | Claude: 공식 CLI `claude mcp add-json - -s user`/`remove` (`~/.claude.json` 직접 쓰기 금지), Codex: `config.toml`의 MCP 부분만 | `.mcp.json`(파일로 직접), `.codex/config.toml` |
 
@@ -107,6 +108,11 @@
 - 원본 `source/claude-output-styles/<id>.md`에 파일을 그대로 저장하고 그대로 쓴다. 앱에서 저장할 때 필드가 같으면 저장된 글자 그대로 유지, frontmatter의 다른 키는 저장본에서 가져와 보존(렌더러 값 안 씀)
 - `output-styles` 폴더는 `writableRoots`(항목 파일). 관리 중단(원본 폴더 삭제) 후에는 이전에 쓴 파일을 지우지 않는다
 - 어떤 스타일을 쓸지는 일반 설정의 `outputStyle`
+
+### Claude Code 단축키 (`write/claude-keybindings.ts`, #25)
+- 원본 `source/claude-keybindings.json`에 파일 객체를 그대로 저장하고 파일 전체를 쓴다. 뜻이 같으면 원래 글자 유지, `bindings` 외 최상위 키 보존. 새 파일에는 `/keybindings`처럼 `$schema`·`$docs`를 넣는다
+- 프로젝트 범위는 거부(Claude Code가 전역만 읽음). 저장 때 Claude Code가 디버그 로그에만 남기는 실수를 막는다: 모르는 보조 키, `+` 옆 공백, 예약 키(Ctrl+C/D/M/[/I/H), 같은 context의 중복 키. context·동작 목록은 `packages/model/keybindings.ts`(공식 문서 2026-12 기준, 제안용 — 모르는 동작은 경고만)
+- 관리 중단해도 파일은 남는다. 밖에서 바뀌면 drift "이 내용 유지"로 다시 가져온다
 
 ### 비밀값
 - MCP의 env·headers·인자·URL 쿼리는 렌더러로 보낼 때 가린다. 가려진 값을 그대로 저장하면 원래 값 유지

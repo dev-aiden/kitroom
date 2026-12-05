@@ -343,6 +343,18 @@ export interface ManagedClaudeSettings {
   statusLine?: ClaudeStatusLine;
 }
 
+/** One Claude Code keybinding row: in `context`, `key` runs `action` (null = unbound). */
+export interface ClaudeKeybinding {
+  context: string;
+  key: string;
+  action: string | null;
+}
+
+/** ~/.claude/keybindings.json as the app edits it. */
+export interface ManagedKeybindings {
+  bindings: ClaudeKeybinding[];
+}
+
 /** Claude Code's built-in output styles (`outputStyle` is case-sensitive; empty = Default). */
 export const CLAUDE_BUILTIN_OUTPUT_STYLES = ["Proactive", "Concise", "Explanatory", "Learning"] as const;
 
@@ -383,3 +395,5 @@ export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
     codexExtra: server.codexExtra && maskExtra(server.codexExtra),
   };
 }
+
+export * from "./keybindings";

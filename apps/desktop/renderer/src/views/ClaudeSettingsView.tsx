@@ -3,6 +3,12 @@ import {
   CLAUDE_BUILTIN_OUTPUT_STYLES,
   CLAUDE_EFFORT_LEVELS,
   CLAUDE_HOOK_EVENTS,
+  CLAUDE_KEYBINDING_ACTIONS,
+  CLAUDE_KEYBINDING_CONTEXTS,
+  keystrokeProblem,
+  normalizeKeystroke,
+  type ClaudeKeybinding,
+  type ManagedKeybindings,
   CLAUDE_PERMISSION_MODES,
   MASK,
   PERMISSION_ACTIONS,
@@ -24,15 +30,15 @@ import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 
 type Flow = ReturnType<typeof useApplyFlow>;
-type Section = "general" | "permissions" | "hooks" | "outputStyles";
-const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles"];
+type Section = "general" | "permissions" | "hooks" | "outputStyles" | "keybindings";
+const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles", "keybindings"];
 
 /** Claude Code settings.json: general settings, permissions and hooks. */
 export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; shortPath(path: string): string }) {
   const t = useT();
   const flow = useApplyFlow(shortPath);
   const [section, setSection] = useState<Section>("general");
-  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false });
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false, keybindings: false });
   const anyDirty = Object.values(dirty).some(Boolean);
   const onDirty = useCallback((s: Section, d: boolean) => setDirty((x) => (x[s] === d ? x : { ...x, [s]: d })), []);
 
@@ -76,6 +82,9 @@ export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; sh
         </div>
         <div className={section === "outputStyles" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <OutputStylesPanel flow={flow} active={section === "outputStyles"} onDirty={(d) => onDirty("outputStyles", d)} />
+        </div>
+        <div className={section === "keybindings" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <KeybindingsPanel flow={flow} scope={scope} active={section === "keybindings"} onDirty={(d) => onDirty("keybindings", d)} />
         </div>
       </section>
 
@@ -876,6 +885,170 @@ function OutputStylesPanel({ flow, active, onDirty }: { flow: Flow; active: bool
         <div className="flex flex-1 items-center justify-center px-8 text-center text-neutral-500">{t("outputStyles.empty")}</div>
       )}
       {picking && <TemplatePicker kind="outputStyle" onPick={applyTemplate} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// keybindings
+
+function KeybindingsPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: WriteScope; active: boolean; onDirty(dirty: boolean): void }) {
+  const t = useT();
+  const lang = useLang();
+  const [saved, setSaved] = useState<ManagedKeybindings | null | undefined>(undefined);
+  const [rows, setRows] = useState<ClaudeKeybinding[]>([]);
+  const [picking, setPicking] = useState(false);
+
+  const show = (k: ManagedKeybindings | null) => {
+    setSaved(k);
+    setRows(k?.bindings ?? []);
+  };
+  const load = useCallback(async () => show(await window.kitroom.getKeybindings()), []);
+  useEffect(() => {
+    if (active && saved === undefined && scope === "global") load().catch((e) => flow.setError(errorText(e)));
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dirty = saved !== undefined && saved !== null && JSON.stringify(rows) !== JSON.stringify(saved.bindings);
+  useEffect(() => onDirty(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (scope === "project") return <div className="flex flex-1 items-center justify-center px-8 text-center text-neutral-400">{t("keybindings.globalOnly")}</div>;
+  if (saved === undefined) return null;
+  if (saved === null)
+    return (
+      <NotManaged
+        text={t("keybindings.notManaged")}
+        button={t("keybindings.import")}
+        onStart={async () => {
+          flow.setError(null);
+          try {
+            const r = await window.kitroom.importKeybindings();
+            await load();
+            flow.setNotice({ text: r.bindings ? t("keybindings.imported", { n: r.bindings }) : t("keybindings.importedEmpty") });
+          } catch (e) {
+            flow.setError(errorText(e));
+          }
+        }}
+      />
+    );
+
+  const set = (i: number, patch: Partial<ClaudeKeybinding>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const duplicate = (i: number) =>
+    rows.some((r, j) => j !== i && r.context === rows[i]!.context && r.key.trim() && normalizeKeystroke(r.key) === normalizeKeystroke(rows[i]!.key));
+
+  async function save() {
+    flow.setError(null);
+    try {
+      show(await window.kitroom.saveKeybindings({ bindings: rows }));
+      flow.setNotice({ text: t("keybindings.saved") });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
+  function addTemplate(tpl: Extract<GalleryTemplate, { kind: "keybindings" }>) {
+    setPicking(false);
+    const fresh = tpl.bindings.filter((b) => !rows.some((r) => r.context === b.context && normalizeKeystroke(r.key) === normalizeKeystroke(b.key)));
+    setRows([...rows, ...fresh]);
+    flow.setNotice({ text: fresh.length ? t("keybindings.templateAdded", { title: tpl.title[lang], n: fresh.length }) : t("gallery.already", { title: tpl.title[lang] }) });
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+      <p className="text-xs text-neutral-500">{t("keybindings.syntax")}</p>
+      <table className="w-full text-xs">
+        <thead className="text-left text-neutral-500">
+          <tr>
+            <th className="w-44 pb-1 font-normal">{t("keybindings.context")}</th>
+            <th className="w-48 pb-1 font-normal">{t("keybindings.key")}</th>
+            <th className="pb-1 font-normal">{t("keybindings.action")}</th>
+            <th className="w-16 pb-1 font-normal">{t("keybindings.off")}</th>
+            <th className="w-6" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={5} className="py-3 text-neutral-600">
+                {t("keybindings.empty")}
+              </td>
+            </tr>
+          )}
+          {rows.map((r, i) => {
+            const problem = r.key.trim() ? keystrokeProblem(r.key) : null;
+            const known = CLAUDE_KEYBINDING_ACTIONS[r.context] ?? [];
+            const unknownAction = r.action !== null && r.action.trim() !== "" && !r.action.startsWith("command:") && !Object.values(CLAUDE_KEYBINDING_ACTIONS).some((a) => a.includes(r.action!));
+            return (
+              <tr key={i} className="align-top">
+                <td className="py-1 pr-2">
+                  <select className="input text-xs" value={r.context} onChange={(e) => set(i, { context: e.target.value })}>
+                    {[...new Set([...CLAUDE_KEYBINDING_CONTEXTS, r.context])].map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="py-1 pr-2">
+                  <input className="input font-mono text-xs" value={r.key} onChange={(e) => set(i, { key: e.target.value })} placeholder="ctrl+e" spellCheck={false} />
+                  {problem && <p className="mt-0.5 text-[11px] text-red-400">{t(`keybindings.problem.${problem}`)}</p>}
+                  {!problem && duplicate(i) && <p className="mt-0.5 text-[11px] text-red-400">{t("keybindings.duplicate")}</p>}
+                </td>
+                <td className="py-1 pr-2">
+                  <input
+                    className="input font-mono text-xs"
+                    list={`kitroom-actions-${r.context}`}
+                    value={r.action ?? ""}
+                    disabled={r.action === null}
+                    onChange={(e) => set(i, { action: e.target.value })}
+                    placeholder={r.action === null ? t("keybindings.offHint") : "chat:externalEditor, command:compact"}
+                    spellCheck={false}
+                  />
+                  <datalist id={`kitroom-actions-${r.context}`}>
+                    {known.map((a) => (
+                      <option key={a} value={a} />
+                    ))}
+                  </datalist>
+                  {unknownAction && <p className="mt-0.5 text-[11px] text-amber-400">{t("keybindings.unknownAction")}</p>}
+                </td>
+                <td className="py-1 pr-2 pt-2.5">
+                  <input type="checkbox" checked={r.action === null} title={t("keybindings.offHint")} onChange={(e) => set(i, { action: e.target.checked ? null : "" })} />
+                </td>
+                <td className="py-1 pt-2">
+                  <button className="text-neutral-500 hover:text-neutral-200" title={t("action.delete")} onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                    ×
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="flex gap-3 text-xs">
+        <button className="text-sky-400 hover:text-sky-300" onClick={() => setRows([...rows, { context: "Chat", key: "", action: "" }])}>
+          + {t("keybindings.add")}
+        </button>
+        <button className="text-sky-400 hover:text-sky-300" onClick={() => setPicking(true)}>
+          {t("keybindings.fromTemplate")}
+        </button>
+      </div>
+      <p className="text-xs text-neutral-500">{t("keybindings.reserved")}</p>
+      <div className="flex gap-2">
+        <button className="btn-primary" onClick={save} disabled={!dirty}>
+          {t("agents.save")}
+        </button>
+        <button
+          className="btn"
+          onClick={async () => {
+            if (!confirm(t("keybindings.unmanageConfirm"))) return;
+            await window.kitroom.unmanageKeybindings();
+            await load();
+          }}
+        >
+          {t("rules.unmanage")}
+        </button>
+        {dirty && <span className="self-center text-xs text-amber-400">{t("agents.unsaved")}</span>}
+      </div>
+      {picking && <TemplatePicker kind="keybindings" onPick={addTemplate} onClose={() => setPicking(false)} />}
     </div>
   );
 }

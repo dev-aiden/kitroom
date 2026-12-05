@@ -1,0 +1,11 @@
+{
+  "title": { "en": "Shortcuts for /compact and /clear", "ko": "/compact·/clear 단축키" },
+  "summary": {
+    "en": "Alt/Option+K runs /compact and Alt/Option+L runs /clear, without typing the command. On macOS the terminal must send Option as Meta.",
+    "ko": "Alt/Option+K로 /compact, Alt/Option+L로 /clear를 바로 실행합니다. macOS에서는 터미널이 Option을 Meta로 보내도록 설정해야 합니다."
+  },
+  "bindings": [
+    { "context": "Chat", "key": "meta+k", "action": "command:compact" },
+    { "context": "Chat", "key": "meta+l", "action": "command:clear" }
+  ]
+}

@@ -38,6 +38,7 @@ import { readManagedMcp, readManagedRule } from "./config-store";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
+import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
 import { agentLoss, mcpLoss, skillLoss, type LossyItem } from "./lossy";
 import { editedOutside, managedPartsHash } from "./managed-parts";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
@@ -267,7 +268,7 @@ export function writableFiles(ctx: PathContext): string[] {
   }
   const claude = claudePaths(ctx).global;
   const codex = codexPaths(ctx).global;
-  return [claude.rulesFile, codex.rulesFile, codex.config, claude.settings];
+  return [claude.rulesFile, codex.rulesFile, codex.config, claude.settings, claude.keybindings];
 }
 
 /** Shared files rulesync merges MCP into: the real file is staged first so other keys survive. */
@@ -329,7 +330,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
@@ -338,6 +339,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     readStoredHooks(ctx),
     readStoredGeneral(ctx),
     readStoredOutputStyles(ctx),
+    readStoredKeybindings(ctx),
   ]);
 
   const features: string[] = [];
@@ -454,6 +456,26 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
         unmanagedOverwrite: before !== null && before !== kept && state.managed[path] !== beforeHash,
         merged: false,
       });
+    }
+
+    // Claude Code keybindings (global only): the stored file, written as a whole.
+    if (keybindings) {
+      const path = keybindingsFile(ctx);
+      assertWritable(ctx, path);
+      const before = await readOrNull(path);
+      const after = buildKeybindings(before, keybindings);
+      if (after !== null) {
+        produced.add(path);
+        changes.push({
+          path,
+          action: before === null ? "create" : before === after ? "unchanged" : "modify",
+          before,
+          after,
+          beforeHash: before === null ? null : sha256(before),
+          unmanagedOverwrite: before !== null && before !== after && state.managed[path] !== sha256(before),
+          merged: false,
+        });
+      }
     }
 
     // Claude Code settings.json: only the permission lists and `hooks` change;

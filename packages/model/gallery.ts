@@ -8,15 +8,19 @@
 //   gallery/permissions/<id>.json  { title, summary, allow?, ask?, deny? } (Claude Code rules)
 //   gallery/hooks/<id>.json    { title, summary, event, matcher?, command, timeout? } (Claude Code hook)
 //   gallery/output-styles/<id>.md  frontmatter (name?, description, keep-coding-instructions?) + style instructions
+//   gallery/keybindings/<id>.json  { title, summary, bindings: [{ context, key, action | null }] } (Claude Code)
 //   gallery/statusline/<id>.json  { title, summary, command, padding?, refreshInterval? } (Claude Code status line)
 //
 // Frontmatter is a flat list of `key: value` lines (no YAML features), so the
 // parser stays small and runs in the renderer without dependencies.
 import {
   CLAUDE_HOOK_EVENTS,
+  CLAUDE_KEYBINDING_CONTEXTS,
+  keystrokeProblem,
   MANAGED_NAME,
   PERMISSION_ACTIONS,
   RESERVED_SKILL_NAMES,
+  type ClaudeKeybinding,
   type ClaudeStatusLine,
   type ManagedAgent,
   type ManagedOutputStyle,
@@ -46,11 +50,12 @@ export type GalleryTemplate =
   | (TemplateMeta & { kind: "permissions"; permissions: ManagedPermissions })
   | (TemplateMeta & { kind: "hook"; event: string; matcher: string; command: string; timeout?: number })
   | (TemplateMeta & { kind: "statusline"; statusLine: ClaudeStatusLine })
-  | (TemplateMeta & { kind: "outputStyle"; style: ManagedOutputStyle });
+  | (TemplateMeta & { kind: "outputStyle"; style: ManagedOutputStyle })
+  | (TemplateMeta & { kind: "keybindings"; bindings: ClaudeKeybinding[] });
 
 export type GalleryKind = GalleryTemplate["kind"];
 
-const FOLDER_KIND: Record<string, GalleryKind> = { agents: "agent", skills: "skill", rules: "rule", mcp: "mcp", permissions: "permissions", hooks: "hook", statusline: "statusline", "output-styles": "outputStyle" };
+const FOLDER_KIND: Record<string, GalleryKind> = { agents: "agent", skills: "skill", rules: "rule", mcp: "mcp", permissions: "permissions", hooks: "hook", statusline: "statusline", "output-styles": "outputStyle", keybindings: "keybindings" };
 
 /** `Tool` or `Tool(pattern)` (full checks against rulesync live in the adapters' tests). */
 const PERMISSION_RULE = /^[A-Za-z0-9_*-]+(\([\s\S]+\))?$/;
@@ -103,6 +108,19 @@ const stringRecord = (o: unknown, what: string): Record<string, string> | undefi
 
 /** Parses one template file. Throws with a short reason if it is malformed. */
 export function parseTemplate(kind: GalleryKind, id: string, text: string): GalleryTemplate {
+  if (kind === "keybindings") {
+    const j = JSON.parse(text) as Record<string, unknown>;
+    const unknownKeys = Object.keys(j).filter((k) => !["title", "summary", "bindings"].includes(k));
+    if (unknownKeys.length) throw new Error(`unknown keys: ${unknownKeys.join(", ")}`);
+    if (!Array.isArray(j.bindings) || j.bindings.length === 0) throw new Error("no bindings");
+    const bindings = (j.bindings as Record<string, unknown>[]).map((b) => {
+      if (typeof b.context !== "string" || !CLAUDE_KEYBINDING_CONTEXTS.includes(b.context)) throw new Error(`unknown context: ${String(b.context)}`);
+      if (typeof b.key !== "string" || keystrokeProblem(b.key)) throw new Error(`bad key: ${String(b.key)}`);
+      if (b.action !== null && typeof b.action !== "string") throw new Error("action must be text or null");
+      return { context: b.context, key: b.key, action: b.action as string | null };
+    });
+    return { kind, id, title: localized(j.title, "title"), summary: localized(j.summary, "summary"), bindings };
+  }
   if (kind === "statusline") {
     const j = JSON.parse(text) as Record<string, unknown>;
     const unknownKeys = Object.keys(j).filter((k) => !["title", "summary", "command", "padding", "refreshInterval"].includes(k));

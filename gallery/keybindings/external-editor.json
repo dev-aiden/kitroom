@@ -1,0 +1,8 @@
+{
+  "title": { "en": "Edit the prompt in your editor (Ctrl+E)", "ko": "편집기에서 프롬프트 쓰기 (Ctrl+E)" },
+  "summary": {
+    "en": "Ctrl+E opens the prompt in your $EDITOR, for long prompts. The default is Ctrl+G.",
+    "ko": "Ctrl+E로 프롬프트를 $EDITOR 편집기에서 엽니다. 긴 프롬프트를 쓸 때 편합니다. 기본 키는 Ctrl+G입니다."
+  },
+  "bindings": [{ "context": "Chat", "key": "ctrl+e", "action": "chat:externalEditor" }]
+}

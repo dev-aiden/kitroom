@@ -30,6 +30,7 @@ export function claudePaths(ctx: PathContext) {
       userJson: claudeUserJson(ctx),
       settings: join(g, "settings.json"),
       outputStylesDir: join(g, "output-styles"),
+      keybindings: join(g, "keybindings.json"),
       installedPlugins: join(g, "plugins", "installed_plugins.json"),
     },
     project: {
@@ -63,6 +64,7 @@ function candidates(ctx: PathContext): Candidate[] {
       note: "user + local scope; also holds account info (not printed)",
     },
     { kind: "settings", scope: "global", path: g.settings, type: "file", format: "json", extract: { type: "top-keys" }, note: "hooks, permissions" },
+    { kind: "settings", scope: "global", path: g.keybindings, type: "file", format: "json", extract: { type: "top-keys" }, note: "keybindings" },
     { kind: "plugins", scope: "global", path: g.installedPlugins, type: "file", format: "json", extract: { type: "keys-at", at: "plugins" } },
     // project
     { kind: "rules", scope: "project", path: p.rulesFile, type: "file", format: "markdown" },

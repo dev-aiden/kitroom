@@ -123,7 +123,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Skills** | Create skills (`SKILL.md`) and apply them. |
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
-| **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks and output style files. Shown when Claude Code is detected. |
+| **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files and keybindings. Shown when Claude Code is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -307,7 +307,7 @@ Good to know:
 
 > ⚠️ **If you started the app from inside Claude Code** (e.g. `npm run dev` in a Claude Code terminal), global Claude Code MCP changes are blocked, because Claude Code refuses registrations from inside its own session. Open the app normally instead.
 
-### 6-7. Claude settings (general, permissions, hooks, output styles)
+### 6-7. Claude settings (general, permissions, hooks, output styles, keybindings)
 
 #### General
 
@@ -375,6 +375,17 @@ An output style changes how Claude Code talks to you: tone, format, how much it 
 - Deleting or renaming a style removes the old file on the next apply (with backup and undo). `Stop managing` leaves the files as they are.
 - Not imported: files whose names have characters other than letters, numbers, `-` and `_`, files with broken frontmatter, links and folders.
 - Claude Code only.
+
+#### Keybindings
+
+Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: Claude Code has no project keybindings).
+
+1. Open **Claude settings → Keybindings** and choose `Start with my current keybindings`. The file comes in exactly as it is.
+2. Each row is **Where** (the context, e.g. `Chat`), **Key** (e.g. `ctrl+e`, `meta+p`, or a chord such as `ctrl+k ctrl+s`) and **Action** (e.g. `chat:externalEditor`; `command:compact` runs a slash command). Tick **Off** to turn a default key off (`null`). `Add from template`: edit the prompt in your editor with Ctrl+E, turn off Ctrl+S (stash), shortcuts for `/compact` and `/clear`.
+3. `Save changes`, then `Preview & apply`. Claude Code picks up the change right away.
+
+- Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
+- Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
 
 ### 6-8. Terminal
 

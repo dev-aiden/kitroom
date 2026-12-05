@@ -1,0 +1,8 @@
+{
+  "title": { "en": "Turn off Ctrl+S (stash prompt)", "ko": "Ctrl+S(프롬프트 임시 보관) 끄기" },
+  "summary": {
+    "en": "Ctrl+S stashes what you are typing, which surprises people used to Ctrl+S = save. This turns it off.",
+    "ko": "Ctrl+S는 입력 중인 내용을 임시로 치워 둡니다. 저장 단축키로 착각해 누르는 경우가 많아 이 키를 끕니다."
+  },
+  "bindings": [{ "context": "Chat", "key": "ctrl+s", "action": null }]
+}

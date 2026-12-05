@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -23,6 +23,10 @@ import {
   importGeneral,
   importOutputStyles,
   detectDrift,
+  importKeybindings,
+  readManagedKeybindings,
+  saveManagedKeybindings,
+  unmanageKeybindings,
   adoptDrift,
   listOutputStyles,
   saveOutputStyle,
@@ -209,6 +213,11 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.deleteOutputStyle, (id: string) => deleteOutputStyle(ctx(), id));
   handle(IPC.importOutputStyles, () => importOutputStyles(ctx()));
   handle(IPC.unmanageOutputStyles, () => unmanageOutputStyles(ctx()));
+
+  handle(IPC.getKeybindings, () => readManagedKeybindings(ctx()));
+  handle(IPC.saveKeybindings, (k: ManagedKeybindings) => saveManagedKeybindings(ctx(), k));
+  handle(IPC.importKeybindings, () => importKeybindings(ctx()));
+  handle(IPC.unmanageKeybindings, () => unmanageKeybindings(ctx()));
 
   handle(IPC.getDrift, () => detectDrift(ctx()));
   // Only a path the drift check reports for this scope can be taken in.

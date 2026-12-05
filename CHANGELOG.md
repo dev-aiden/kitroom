@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Claude settings → Keybindings: Claude Code's keyboard shortcuts (`~/.claude/keybindings.json`, global only). Change, add (e.g. `command:compact`) or turn off keys, with checks for mistakes Claude Code silently ignores (unknown modifier, space next to `+`, keys that cannot be changed, duplicates). Templates: edit the prompt in your editor (Ctrl+E), turn off Ctrl+S, shortcuts for `/compact` and `/clear`.
+
 ## [0.2.0]
 
 ### Added

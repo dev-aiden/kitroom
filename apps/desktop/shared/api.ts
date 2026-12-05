@@ -1,6 +1,6 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
 import type { ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
 export type { Change, ChangeSet, DriftEntry, DriftTarget, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
@@ -166,6 +166,12 @@ export interface KitroomApi {
   importOutputStyles(): Promise<{ added: string[]; skipped: { name: string; reason: "bad-name" | "unreadable" | "not-a-file" | "too-large" }[] }>;
   unmanageOutputStyles(): Promise<void>;
 
+  /** Claude Code keybindings (global only), or null if not managed / project scope. */
+  getKeybindings(): Promise<ManagedKeybindings | null>;
+  saveKeybindings(bindings: ManagedKeybindings): Promise<ManagedKeybindings>;
+  importKeybindings(): Promise<{ bindings: number }>;
+  unmanageKeybindings(): Promise<void>;
+
   /** Computes changes without touching tool config. Secrets are masked. */
   previewApply(): Promise<ChangeSet>;
   /** Applies a preview made by the main process (by id only). */
@@ -243,6 +249,10 @@ export const IPC = {
   deleteOutputStyle: "forge:delete-output-style",
   importOutputStyles: "forge:import-output-styles",
   unmanageOutputStyles: "forge:unmanage-output-styles",
+  getKeybindings: "forge:get-keybindings",
+  saveKeybindings: "forge:save-keybindings",
+  importKeybindings: "forge:import-keybindings",
+  unmanageKeybindings: "forge:unmanage-keybindings",
   getDrift: "forge:get-drift",
   adoptDrift: "forge:adopt-drift",
   previewApply: "forge:preview",
