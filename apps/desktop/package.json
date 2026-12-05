@@ -1,7 +1,7 @@
 {
   "name": "@kitroom/desktop",
   "productName": "Kitroom",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "description": "Configure and run your AI coding CLIs from one window.",
