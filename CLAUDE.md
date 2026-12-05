@@ -90,6 +90,11 @@
 - "Claude 설정" 탭(일반·권한·Hooks)은 Claude Code가 감지·사용 중일 때만 보인다
 - settings.json은 `claude-settings.ts`의 `buildClaudeSettings` 한 곳에서 권한·hooks를 함께 만든다
 
+### 효과 없는 설정 점검 (#45)
+- MCP(`write/mcp-check.ts`): stdio 명령이 로그인 셸 PATH(Windows는 PATHEXT)에 없거나 경로로 쓴 파일이 없거나, HTTP/SSE URL이 http(s)가 아니면 표시. 실행하지 않고 디스크만 본다. `$`·`%`·`~`가 든 명령, 전역의 상대 경로(도구가 시작하는 위치에 따라 다름), Codex `cwd`가 있는 서버는 판단하지 않는다. IPC `checkMcp`는 서버 이름과 종류만 돌려준다
+- 권한(`packages/model/permission-check.ts`): Claude Code는 deny → ask → allow 순서로 처음 맞는 규칙을 쓰므로, 앞 목록의 규칙이 덮는 규칙은 `shadowed`, 같은 목록의 더 넓은 규칙이 덮는 규칙은 `redundant`. 확실히 덮는 경우만 판단한다: 같은 규칙, 도구 전체(`Bash`·`Bash(*)`), `Bash(cmd:*)`/`Bash(cmd *)` 접두사(단어 경계), `mcp__server`(`__*`). 경로 glob 등은 비교하지 않아 잘못된 경고가 없다. 렌더러가 편집 중인 목록으로 바로 계산
+- CLAUDE.md·AGENTS.md 같은 문장 지시의 중복·충돌은 판단하지 않는다 (AI 없이 확실히 알 수 없음)
+
 ### Claude Code hooks (`write/claude-hooks.ts`) — rulesync를 쓰지 않음
 - 이유: rulesync(43.x)는 hook 명령을 다시 쓰고(`./x.sh` → `"$CLAUDE_PROJECT_DIR"/x.sh`) 관리하지 않는 이벤트를 지운다. hook은 자동 실행 명령이므로 사용자가 쓴 그대로 써야 한다. Claude 형식은 settings.json 모양 그대로라 변환도 필요 없다 (#19)
 - 원본 `source/claude-hooks.json`(0600)에 Claude `hooks` 객체를 그대로 저장. 가져온 직후 적용은 "이미 최신"

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  permissionConflicts,
+  type PermissionConflict,
   CLAUDE_BUILTIN_OUTPUT_STYLES,
   CLAUDE_EFFORT_LEVELS,
   CLAUDE_HOOK_EVENTS,
@@ -452,13 +454,21 @@ function PermissionsPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolea
 
   if (saved === undefined) return null;
   if (saved === null || !draft) return <NotManaged text={t("permissions.notManaged")} button={t("permissions.import")} onStart={startManaging} />;
+  const conflicts = permissionConflicts(draft);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
       <div className="grid grid-cols-3 gap-4">
         {PERMISSION_ACTIONS.map((a) => (
-          <RuleList key={a} action={a} rules={draft[a]} onChange={(rules) => setDraft({ ...draft, [a]: rules })} />
+          <RuleList
+            key={a}
+            action={a}
+            rules={draft[a]}
+            conflicts={conflicts.filter((c) => c.action === a)}
+            onChange={(rules) => setDraft({ ...draft, [a]: rules })}
+          />
         ))}
       </div>
+      {conflicts.length > 0 && <p className="text-xs text-amber-400">{t("permissions.conflicts", { n: conflicts.length })}</p>}
       <p className="text-xs text-neutral-500">{t("permissions.syntax")}</p>
       <div className="flex gap-2">
         <button className="btn-primary" onClick={save} disabled={!dirty}>
@@ -478,7 +488,17 @@ function PermissionsPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolea
 }
 
 /** One of allow / ask / deny: entries with remove buttons and an input to add one. */
-function RuleList({ action, rules, onChange }: { action: PermissionAction; rules: string[]; onChange(rules: string[]): void }) {
+function RuleList({
+  action,
+  rules,
+  conflicts,
+  onChange,
+}: {
+  action: PermissionAction;
+  rules: string[];
+  conflicts: PermissionConflict[];
+  onChange(rules: string[]): void;
+}) {
   const t = useT();
   const [input, setInput] = useState("");
 
@@ -497,14 +517,26 @@ function RuleList({ action, rules, onChange }: { action: PermissionAction; rules
       </div>
       <ul className="min-h-[120px] flex-1 divide-y divide-neutral-900">
         {rules.length === 0 && <li className="px-3 py-2 text-xs text-neutral-600">{t("list.none")}</li>}
-        {rules.map((r) => (
-          <li key={r} className="flex items-center gap-2 px-3 py-1.5">
-            <span className="min-w-0 flex-1 break-all font-mono text-xs text-neutral-200">{r}</span>
-            <button className="text-xs text-neutral-500 hover:text-neutral-200" title={t("action.delete")} onClick={() => onChange(rules.filter((x) => x !== r))}>
-              ×
-            </button>
-          </li>
-        ))}
+        {rules.map((r) => {
+          const c = conflicts.find((x) => x.rule === r);
+          return (
+            <li key={r} className="flex items-center gap-2 px-3 py-1.5">
+              <span className="min-w-0 flex-1">
+                <span className={`block break-all font-mono text-xs ${c ? "text-neutral-500 line-through" : "text-neutral-200"}`}>{r}</span>
+                {c && (
+                  <span className="block text-[11px] text-amber-400">
+                    {c.kind === "shadowed"
+                      ? t("permissions.shadowed", { by: c.by.rule, action: t(`permissions.${c.by.action}`) })
+                      : t("permissions.redundant", { by: c.by.rule })}
+                  </span>
+                )}
+              </span>
+              <button className="text-xs text-neutral-500 hover:text-neutral-200" title={t("action.delete")} onClick={() => onChange(rules.filter((x) => x !== r))}>
+                ×
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <form
         className="flex gap-1 border-t border-neutral-800 p-2"

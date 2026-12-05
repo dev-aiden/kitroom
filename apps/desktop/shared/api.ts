@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { Change, ChangeSet, DriftEntry, DriftTarget, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { Change, ChangeSet, DriftEntry, DriftTarget, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -133,6 +133,8 @@ export interface KitroomApi {
   /** Adds servers configured in Claude Code / Codex that are not managed yet. */
   importMcp(): Promise<McpImportResult>;
   unmanageMcp(): Promise<void>;
+  /** Managed servers that cannot start (command not on PATH, missing file, bad URL). Runs nothing. */
+  checkMcp(): Promise<McpProblem[]>;
 
   /** Claude Code permission rules managed by Kitroom (current scope), or null if not managed. */
   getPermissions(): Promise<ManagedPermissions | null>;
@@ -232,6 +234,7 @@ export const IPC = {
   deleteMcp: "forge:delete-mcp",
   importMcp: "forge:import-mcp",
   unmanageMcp: "forge:unmanage-mcp",
+  checkMcp: "forge:check-mcp",
   getPermissions: "forge:get-permissions",
   savePermissions: "forge:save-permissions",
   importPermissions: "forge:import-permissions",

@@ -304,6 +304,7 @@ Good to know:
   - Codex reads `.codex/config.toml` only in trusted projects.
   - `.mcp.json` is usually committed to git: use environment references like `${GITHUB_TOKEN}` instead of literal tokens. The preview warns about literal values.
 - Codex-only settings such as `startup_timeout_sec` or `enabled = false` appear under `Other Codex settings` and are kept.
+- A server your tools cannot start gets a badge in the list and a note under its field: `Not on PATH` (the stdio command is not found on your login shell's PATH), `File missing` (a command written as a path does not exist) or `Bad URL` (an HTTP/SSE URL that does not start with `http://` or `https://`). Nothing is run to check this. Commands with variables (`${VAR}`), `~` or a path relative to where the tool starts are not judged.
 
 > ⚠️ **If you started the app from inside Claude Code** (e.g. `npm run dev` in a Claude Code terminal), global Claude Code MCP changes are blocked, because Claude Code refuses registrations from inside its own session. Open the app normally instead.
 
@@ -342,6 +343,7 @@ Claude Code's permission rules in `settings.json`: **Allow** runs a tool without
 3. `Save changes`, then `Preview & apply`.
 
 - Write rules as in `settings.json`: `Tool` or `Tool(pattern)`, e.g. `Bash(npm test:*)`, `Read(./.env)`, `WebFetch(domain:github.com)`, `mcp__github`.
+- Rules that never take effect are struck through with the reason, while you edit. Claude Code checks Deny, then Ask, then Allow and uses the first rule that matches, so `Bash(git push:*)` in Allow does nothing when Ask has `Bash(git:*)`. A rule already covered by a broader one in the same list (`Read(./src/**)` next to `Read`) is marked too. Kitroom compares whole-tool rules (`Bash`, `Bash(*)`), identical rules, `Bash(cmd:*)` / `Bash(cmd *)` prefixes and `mcp__server` rules; path patterns are not compared.
 - Only the `allow` / `ask` / `deny` lists change. Every other setting in the file (model, env, hooks, `defaultMode`, …) and the file's formatting stay as they are. Values in `env` and other secret-looking values are hidden in the preview.
 - Kitroom replaces all rules of each tool it manages (Bash, Read, …) and keeps rules for other tools. If `settings.json` has a rule for a managed tool that is not in Kitroom's lists (e.g. Claude Code added it after "don't ask again"), the preview warns before it is removed.
 - Import leaves some rules in `settings.json` untouched, with the reason shown: rules written in a form Kitroom would rewrite (e.g. `Bash(*)` is written as `Bash`, `Write(…)` as `Edit(…)`), rules in more than one list, and every other rule for the same tool.

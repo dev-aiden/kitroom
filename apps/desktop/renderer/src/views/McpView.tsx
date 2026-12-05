@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { WRITABLE_AGENT_TOOLS, type ManagedMcpServer, type McpTransport, type ToolId } from "@kitroom/model";
+import type { McpProblemKind } from "../../../shared/api";
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
@@ -72,7 +73,14 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
   const [picking, setPicking] = useState(false);
   const lang = useLang();
 
-  const load = useCallback(async () => setServers(await window.kitroom.listMcp()), []);
+  const [problems, setProblems] = useState<Record<string, McpProblemKind>>({});
+
+  const load = useCallback(async () => {
+    setServers(await window.kitroom.listMcp());
+    // The check only reads the disk; a failure just means no warnings.
+    const found = await window.kitroom.checkMcp().catch(() => []);
+    setProblems(Object.fromEntries(found.map((p) => [p.name, p.kind])));
+  }, []);
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -148,6 +156,13 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
   // Read-only; the main process keeps the stored values on save.
   const codexExtra = servers?.find((s) => s.name === editing)?.codexExtra;
 
+  // Shown for the saved server only while the field still holds the saved value.
+  const problem = editing ? problems[editing] : undefined;
+  const problemHint =
+    problem && (problem === "bad-url" ? draft.url === saved.url : draft.command === saved.command) && draft.transport === saved.transport ? (
+      <p className="mt-1 text-xs text-amber-400">{t(`mcp.problemHint.${problem}`, { command: draft.command })}</p>
+    ) : null;
+
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   if (servers === undefined) return <div className="flex-1" />;
@@ -190,6 +205,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-[13px] text-neutral-100">{s.name}</span>
                   <Badge className="border-neutral-700 text-neutral-400">{s.transport}</Badge>
+                  {problems[s.name] && <Badge className="border-amber-700 text-amber-400">{t(`mcp.problem.${problems[s.name]}`)}</Badge>}
                 </div>
                 <div className="truncate font-mono text-[11px] text-neutral-500">{s.command ?? s.url}</div>
                 <div className="mt-1 flex gap-1">
@@ -258,6 +274,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
               <>
                 <Field label={t("mcp.command")}>
                   <input className="input font-mono" value={draft.command} onChange={(e) => set("command", e.target.value)} placeholder="npx" />
+                  {problemHint}
                 </Field>
                 <Field label={t("mcp.args")} hint={t("mcp.argsHint")}>
                   <textarea className="input min-h-[80px] font-mono text-xs" value={draft.args} onChange={(e) => set("args", e.target.value)} placeholder={"-y\n@modelcontextprotocol/server-github"} />
@@ -270,6 +287,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
               <>
                 <Field label={t("mcp.url")}>
                   <input className="input font-mono" value={draft.url} onChange={(e) => set("url", e.target.value)} placeholder="https://example.com/mcp" />
+                  {problemHint}
                 </Field>
                 <Field label={t("mcp.headers")} hint={`${t("mcp.headersHint")} ${t("mcp.secretHint")}`}>
                   <textarea className="input min-h-[80px] font-mono text-xs" value={draft.headers} onChange={(e) => set("headers", e.target.value)} placeholder="Authorization=Bearer ..." />

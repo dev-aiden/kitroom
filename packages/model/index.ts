@@ -397,3 +397,4 @@ export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
 }
 
 export * from "./keybindings";
+export * from "./permission-check";

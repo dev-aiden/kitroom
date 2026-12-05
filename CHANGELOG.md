@@ -5,6 +5,9 @@
 ### Added
 - Claude settings → Keybindings: Claude Code's keyboard shortcuts (`~/.claude/keybindings.json`, global only). Change, add (e.g. `command:compact`) or turn off keys, with checks for mistakes Claude Code silently ignores (unknown modifier, space next to `+`, keys that cannot be changed, duplicates). Templates: edit the prompt in your editor (Ctrl+E), turn off Ctrl+S, shortcuts for `/compact` and `/clear`.
 
+- MCP: servers your tools cannot start are marked — a stdio command not on PATH, a command file that does not exist, or a URL that is not http(s). Nothing is run to check.
+- Claude settings → Permissions: rules that never take effect are struck through with the reason — a rule Claude Code never reaches because an earlier list (Deny, then Ask, then Allow) already matches it, or one a broader rule in the same list already covers.
+
 ## [0.2.0]
 
 ### Added

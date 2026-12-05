@@ -28,6 +28,7 @@ import {
   saveManagedKeybindings,
   unmanageKeybindings,
   adoptDrift,
+  checkMcpServers,
   listOutputStyles,
   saveOutputStyle,
   deleteOutputStyle,
@@ -67,7 +68,7 @@ import {
   type WorkerRunner,
 } from "@kitroom/adapters";
 import { IPC, type ApplyResult, type WriteScope } from "../shared/api";
-import { cliEnv, findCli } from "./shell-env";
+import { cliEnv, findCli, resolvedPath } from "./shell-env";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORKER = join(here, "rulesync-worker.js");
@@ -191,6 +192,13 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   );
   handle(IPC.deleteMcp, (name: string) => deleteMcpServer(ctx(), name));
   handle(IPC.importMcp, () => importMcp(ctx()));
+  // Looks commands up on the login shell's PATH; only server names and problem kinds go back.
+  handle(IPC.checkMcp, async () => {
+    const c = ctx();
+    const list = await readManagedMcp(c);
+    if (!list) return [];
+    return checkMcpServers(list, { PATH: await resolvedPath(), PATHEXT: process.env.PATHEXT, project: c.project });
+  });
   handle(IPC.unmanageMcp, () => unmanageMcp(ctx()));
 
   handle(IPC.getPermissions, () => readManagedPermissions(ctx()));
