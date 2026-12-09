@@ -71,7 +71,7 @@ test("the next apply removes items the profile does not have, and leaves kinds i
 
   await switchProfile(ctx, work.id, "Before switching");
   const set = await preview(ctx, runners);
-  const touched = set.changes.filter((c) => c.action !== "unchanged").map((c) => `${c.action} ${c.path.slice(ctx.home.length)}`);
+  const touched = set.changes.filter((c) => c.action !== "unchanged").map((c) => `${c.action} ${c.path.slice(ctx.home.length).replaceAll("\\", "/")}`);
   // "extra" goes; MCP is not managed in the profile, so config.toml is left alone.
   assert.deepEqual(touched, ["delete /.claude/agents/extra.md"]);
 });
