@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Import conflicts: when Claude Code and Codex had the same agent, skill, rule or MCP server with different content, a bar above the list offers **Compare and choose…** until the first apply. See both versions as a diff and keep either one per item (Claude Code's was always used before). MCP values stay hidden.
+
 ## [0.3.0]
 
 ### Added

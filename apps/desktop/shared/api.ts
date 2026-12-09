@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ConflictKind, ImportConflict, ItemImportResult, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { ConflictKind, ImportConflict, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -137,6 +137,10 @@ export interface KitroomApi {
   checkMcp(): Promise<McpProblem[]>;
   /** Managed items Codex gets only in part (no secret values). */
   codexLoss(): Promise<LossyItem[]>;
+  /** Items imported with Claude Code's version while Codex had another (values masked). */
+  importConflicts(): Promise<ImportConflict[]>;
+  /** Uses one tool's version for a listed item (Kitroom's list only). */
+  resolveImportConflict(kind: ConflictKind, name: string, tool: ToolId): Promise<void>;
 
   /** What the current scope could put into a settings bundle (no values, only which fields become ${VAR}). */
   bundleCandidates(): Promise<BundleCandidate[]>;
@@ -252,6 +256,8 @@ export const IPC = {
   unmanageMcp: "forge:unmanage-mcp",
   checkMcp: "forge:check-mcp",
   codexLoss: "forge:codex-loss",
+  importConflicts: "forge:import-conflicts",
+  resolveImportConflict: "forge:resolve-import-conflict",
   bundleCandidates: "forge:bundle-candidates",
   exportBundle: "forge:export-bundle",
   openBundle: "forge:open-bundle",

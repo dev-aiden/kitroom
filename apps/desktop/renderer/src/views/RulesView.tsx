@@ -3,6 +3,7 @@ import type { ManagedRule } from "@kitroom/model";
 import { useApplyFlow } from "../apply-flow";
 import type { GalleryTemplate } from "@kitroom/model/gallery";
 import { LossHint, useCodexLoss } from "../components/CodexLoss";
+import { ConflictBar, useImportConflicts } from "../components/ImportConflicts";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
 import { TemplatePicker } from "../components/TemplatePicker";
 import { errorText } from "../format";
@@ -11,20 +12,22 @@ import { useLang, useT } from "../i18n";
 /** The global top-level instructions (CLAUDE.md / AGENTS.md). */
 export function RulesView({ shortPath }: { shortPath(path: string): string }) {
   const t = useT();
-  const flow = useApplyFlow(shortPath);
+  const flow = useApplyFlow(shortPath, () => void reloadConflicts());
   const [rule, setRule] = useState<ManagedRule | null | undefined>(undefined);
   const [draft, setDraft] = useState<ManagedRule | null>(null);
   const [picking, setPicking] = useState(false);
   const lang = useLang();
 
   const [loss, reloadLoss] = useCodexLoss();
+  const [conflicts, reloadConflicts] = useImportConflicts(["rule"]);
 
   const load = useCallback(async () => {
     const r = await window.kitroom.getRule();
     setRule(r);
     setDraft(r);
     await reloadLoss();
-  }, [reloadLoss]);
+    await reloadConflicts();
+  }, [reloadLoss, reloadConflicts]);
 
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
@@ -92,6 +95,7 @@ export function RulesView({ shortPath }: { shortPath(path: string): string }) {
           <div className="ml-auto">{flow.previewButton(dirty, dirty ? t("agents.saveFirst") : undefined)}</div>
         </div>
         {flow.banners}
+        <ConflictBar list={conflicts} onChanged={load} />
 
         {rule === undefined ? null : rule === null || !draft ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">

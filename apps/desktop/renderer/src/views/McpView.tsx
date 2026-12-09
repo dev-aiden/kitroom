@@ -5,6 +5,7 @@ import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
 import { CodexChip, LossHint, useCodexLoss } from "../components/CodexLoss";
+import { ConflictBar, useImportConflicts } from "../components/ImportConflicts";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
 import { TemplatePicker } from "../components/TemplatePicker";
 import { errorText } from "../format";
@@ -65,7 +66,7 @@ function fromDraft(d: Draft): ManagedMcpServer {
 /** MCP servers managed by Kitroom. Secret values arrive masked and stay masked. */
 export function McpView({ shortPath }: { shortPath(path: string): string }) {
   const t = useT();
-  const flow = useApplyFlow(shortPath);
+  const flow = useApplyFlow(shortPath, () => void reloadConflicts());
   const [servers, setServers] = useState<ManagedMcpServer[] | null | undefined>(undefined);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -75,15 +76,17 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
   const lang = useLang();
 
   const [loss, reloadLoss] = useCodexLoss();
+  const [conflicts, reloadConflicts] = useImportConflicts(["mcp"]);
   const [problems, setProblems] = useState<Record<string, McpProblemKind>>({});
 
   const load = useCallback(async () => {
     setServers(await window.kitroom.listMcp());
     await reloadLoss();
+    await reloadConflicts();
     // The check only reads the disk; a failure just means no warnings.
     const found = await window.kitroom.checkMcp().catch(() => []);
     setProblems(Object.fromEntries(found.map((p) => [p.name, p.kind])));
-  }, [reloadLoss]);
+  }, [reloadLoss, reloadConflicts]);
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -237,6 +240,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
           <div className="ml-auto">{servers && flow.previewButton(dirty, dirty ? t("agents.saveFirst") : undefined)}</div>
         </div>
         {flow.banners}
+        <ConflictBar list={conflicts} onChanged={load} />
 
         {servers === null ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">

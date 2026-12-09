@@ -234,7 +234,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 > - Imported agents appear in the list and can be edited and applied from then on.
 > - Right after importing, `Preview & apply` should say "Everything is already up to date". If it shows changes, please [open an issue](https://github.com/dev-aiden/kitroom/issues).
 > - Settings the form does not show (Claude Code `color`, `permissionMode`; Codex `model`, `sandbox_mode`, …) appear under "Other settings" and are kept when you save.
-> - If both tools have the same name with different content, Claude Code's version is imported and you are told.
+> - If both tools have the same name with different content, Claude Code's version is imported and you are told. Until the first apply, a bar above the list offers `Compare and choose…`: see both versions as a diff and pick the one to keep, per item (agents, skills, rules, MCP servers; MCP values stay hidden).
 > - Agents whose file name differs from their `name` are not imported (applying would create a duplicate). Rename the file to match, then import again.
 
 1. Click `New` (or pick from `Templates`).
@@ -298,7 +298,7 @@ Claude Code has merged custom commands into skills, and Codex has deprecated cus
 The instructions every tool reads at the start of a session: `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex.
 
 1. Click `Start with my current rules` the first time to bring in what you have.
-   - If the two tools differ, Claude Code's is used and you are told.
+   - If the two tools differ, Claude Code's is used and you are told. `Compare and choose…` above lets you keep Codex's instead, until the first apply.
 2. Edit, `Save changes`, `Preview & apply`. The **same text** is written to every selected tool. Unticking a tool removes the `CLAUDE.md` / `AGENTS.md` Kitroom wrote for it, so that tool stops reading the rules (a file you edited since is kept).
 3. `Add section` appends a common rule (e.g. "Reply in Korean") to the end.
 4. `Stop managing` hands the rules back to you (tool files stay as they are).

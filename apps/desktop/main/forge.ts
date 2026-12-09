@@ -37,6 +37,9 @@ import {
   planBundleImport,
   checkMcpServers,
   codexLoss,
+  listImportConflicts,
+  type ConflictKind,
+  resolveImportConflict,
   listOutputStyles,
   saveOutputStyle,
   deleteOutputStyle,
@@ -275,6 +278,12 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     return checkMcpServers(list, { PATH: await resolvedPath(), PATHEXT: process.env.PATHEXT, project: c.project });
   });
   handle(IPC.codexLoss, () => codexLoss(ctx()));
+  handle(IPC.importConflicts, () => listImportConflicts(ctx()));
+  // The item is looked up again from the disk; anything not listed is refused.
+  handle(IPC.resolveImportConflict, (kind: unknown, name: unknown, tool: unknown) => {
+    if (!["agent", "skill", "rule", "mcp"].includes(String(kind)) || (tool !== "claude" && tool !== "codex")) throw new Error("Invalid request.");
+    return resolveImportConflict(ctx(), kind as ConflictKind, String(name), tool);
+  });
   handle(IPC.unmanageMcp, () => unmanageMcp(ctx()));
 
   handle(IPC.getPermissions, () => readManagedPermissions(ctx()));

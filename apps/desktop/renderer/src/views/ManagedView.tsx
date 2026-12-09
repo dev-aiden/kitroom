@@ -4,6 +4,7 @@ import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
 import { CodexChip, LossHint, useCodexLoss } from "../components/CodexLoss";
+import { ConflictBar, useImportConflicts } from "../components/ImportConflicts";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
 import { TemplatePicker } from "../components/TemplatePicker";
 import type { LegacyCommand } from "../../../shared/api";
@@ -122,10 +123,12 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const [loss, reloadLoss] = useCodexLoss();
+  const [conflicts, reloadConflicts] = useImportConflicts([kind]);
 
   const refresh = useCallback(async () => {
     setItems(await cfg.list());
     await reloadLoss();
+    await reloadConflicts();
     if (kind === "skill") setCommands(await window.kitroom.listCommands());
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -329,6 +332,7 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
           <div className="ml-auto">{flow.previewButton(dirty, dirty ? t("agents.saveFirst") : undefined)}</div>
         </div>
         {flow.banners}
+        <ConflictBar list={conflicts} onChanged={refresh} />
 
         <form
           className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"

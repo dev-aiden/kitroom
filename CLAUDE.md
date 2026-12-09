@@ -65,7 +65,7 @@
 - 가져오지 않는 것: 파일·폴더 이름과 `name`이 다른 에이전트·스킬(중복 생성), rulesync가 다시 쓰지 못하는 frontmatter가 있는 스킬(`SKILL_KEYS`, 예: Codex 스킬의 `license`), 바이너리·링크·200개/20MB 초과, Codex `agents/openai.yaml`, 옛 위치 `~/.codex/skills`, claude.ai 동기화 스킬
 - 실제 공개 모음(anthropics/skills, wshobson/agents, VoltAgent 서브에이전트 400여 개)으로 가져오기 → 미리보기가 전부 `unchanged`인 것을 확인함. 가져오기 규칙을 바꾸면 같은 방식으로 다시 확인할 것
 - 명시적인 빈 `tools: []`(도구 없음)는 생략(모든 도구)과 다르므로 `claudeExtra`로 보존
-- 같은 이름이 두 도구에서 다르면 Claude Code 쪽을 가져오고 알린다
+- 같은 이름이 두 도구에서 다르면 Claude Code 쪽을 가져오고 알린다. 첫 적용 전까지 "비교해서 고르기"로 Codex 쪽을 고를 수 있다 (`write/import-conflicts.ts`, #39): 상태를 따로 두지 않고 매번 디스크에서 찾는다 — 두 도구 파일이 있고 다르며 Codex 쪽을 Kitroom이 아직 쓰지 않았고(`state.managed`/`parts`) Kitroom 항목이 둘 중 하나와 같을 때만. 에이전트·스킬은 설명·본문만 바꾸고(묶음 파일·도구별 필드 유지), MCP는 정의만 바꾸며 값은 가려서 보낸다
 
 ### Kitroom 밖에서 바뀐 파일 (`write/drift.ts`, `write/managed-parts.ts`, #43)
 - `state.json`의 `managed`(마지막으로 쓴 내용의 해시)와 지금 파일을 비교. 공유 파일(settings.json·config.toml·.mcp.json)은 Kitroom이 관리하는 부분의 지문(`parts`)만 비교한다 — Claude Code가 theme 등을 저장하므로. 지문이 없는(이전 버전이 쓴) 공유 파일은 알리지 않음
