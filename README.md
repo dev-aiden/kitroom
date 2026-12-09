@@ -20,7 +20,7 @@ Kitroom never calls an AI API. Each official CLI keeps running on your own subsc
 - **Preview every change** — see the exact diff before anything is written, with a note on any setting a tool cannot take (e.g. an agent's tool list in Codex); originals are backed up and every apply can be undone.
 - **Import what you already have** — existing agents, skills, rules and MCP servers come in unchanged, including tool-specific fields and bundled skill files.
 - **Starter templates** — code reviewer, test writer, debugger, commit message, PR description, Playwright MCP, permission sets, hooks, status lines, output styles and more.
-- **Overview** — rules, agents, skills, commands and MCP servers of Claude Code, Codex CLI, Copilot CLI and Antigravity CLI in one place, with secrets masked.
+- **Overview** — rules, agents, skills, commands and MCP servers of Claude Code, Codex CLI, Copilot CLI and Antigravity CLI in one place, with secrets masked, plus a table comparing what each tool supports and what Kitroom manages.
 - **Terminal tabs** — run the installed CLIs and your shell inside the app.
 - **Local only** — no account, no server, no telemetry. The only network request is an optional check for new versions.
 

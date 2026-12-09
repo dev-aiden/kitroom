@@ -6,6 +6,7 @@ import { ItemList } from "./components/ItemList";
 import { ExportDialog } from "./components/ExportDialog";
 import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { SupportTable } from "./components/SupportTable";
 import { SOURCE_CHANGED } from "./apply-flow";
 import { errorText, makeShortPath } from "./format";
 import { I18nProvider, resolveLanguage, useLang, useT } from "./i18n";
@@ -55,6 +56,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [autoUpdatedAt, setAutoUpdatedAt] = useState<string | null>(null);
   const [view, setView] = useState<View>("overview");
   const [showSettings, setShowSettings] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bundleNote, setBundleNote] = useState<string | null>(null);
   const [importing, setImporting] = useState<{ id: string; plan: BundleImportPlan } | null>(null);
@@ -268,9 +270,9 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
               return (
                 <button
                   key={x.id}
-                  onClick={() => (setToolId(x.id), setSelectedId(null))}
+                  onClick={() => (setToolId(x.id), setSelectedId(null), setComparing(false))}
                   className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-                    active ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
+                    active && !comparing ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
                   {x.label}
@@ -278,6 +280,16 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
                 </button>
               );
             })}
+            {visibleTools.length > 0 && (
+              <button
+                onClick={() => setComparing(true)}
+                className={`-mb-px ml-auto border-b-2 px-3 py-2 text-sm ${
+                  comparing ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
+                }`}
+              >
+                {t("support.tab")}
+              </button>
+            )}
           </nav>
 
           <main className="flex min-h-0 flex-1">
@@ -287,6 +299,8 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
               <Empty>{t("overview.noTools")}</Empty>
             ) : visibleTools.length === 0 ? (
               <Empty>{t("overview.allDisabled")}</Empty>
+            ) : comparing ? (
+              <SupportTable tools={visibleTools.map((x) => x.id)} />
             ) : !tool?.supported || !tool.config ? (
               <Empty>{t("overview.unsupported", { tool: tool?.label ?? "" })}</Empty>
             ) : (

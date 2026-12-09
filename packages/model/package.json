@@ -8,6 +8,7 @@
   "types": "index.ts",
   "exports": {
     ".": "./index.ts",
-    "./gallery": "./gallery.ts"
+    "./gallery": "./gallery.ts",
+    "./support": "./support.ts"
   }
 }

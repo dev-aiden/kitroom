@@ -146,6 +146,11 @@
 - 입력란만 채운다(저장·적용은 사용자가). 규칙은 끝에 덧붙이기만. 지시문은 영어, 제목·소개는 한국어/영어
 - 비밀값 금지(MCP env·headers는 `${VAR}`만) — `npm test`가 검사. Codex가 `${VAR}` 헤더를 풀지 않으므로 토큰이 필요한 MCP 템플릿은 넣지 않는다
 
+### 도구 비교표 (`packages/model/support.ts`, #34)
+- 한눈에 보기의 "도구 비교" 탭. 기능 × 도구마다 지원 수준(`yes`/`partial`/`no`/`unknown`)과 Kitroom이 하는 일(`write`/`move`/`read`). 확인하지 않은 것은 `unknown`("확인 안 됨")으로 두고 추측하지 않는다
+- `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다
+- 감지된(켜진) 도구 열만 보인다
+
 ### 네트워크
 - 유일한 네트워크 요청은 새 버전 확인(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
 

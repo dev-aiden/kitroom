@@ -119,7 +119,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 
 | Menu | What it does |
 |---|---|
-| **Overview** | Shows each tool's current rules, agents, skills and MCP servers. Read-only. |
+| **Overview** | Shows each tool's current rules, agents, skills and MCP servers, and a table comparing what each tool supports. Read-only. |
 | **Agents** | Create agents (subagents) and apply them to Claude Code and Codex. |
 | **Skills** | Create skills (`SKILL.md`) and apply them. |
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
@@ -209,6 +209,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
   - `unverified path` — a location not confirmed by the tool's official documentation (at the moment only `~/.claude/commands`: the docs name only the project folder `.claude/commands`);
   - `claude.ai` — skills synced from claude.ai (never touched by the app).
 - Type in the filter box to search by name or description.
+- **Compare tools** (right end of the tool tabs) shows, for each feature (rules, agents, skills, commands, MCP, hooks, permissions, output styles, keybindings), whether each shown tool supports it (`Supported` / `Partly` / `Not checked`) and what Kitroom does with it (writes it, moves it into skills, or only shows it here), with a note where tools differ. `Not checked` means Kitroom has not looked, not that the tool lacks it.
 
 ### 6-2. Start from a template
 
