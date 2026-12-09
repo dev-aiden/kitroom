@@ -109,7 +109,10 @@ export function toRulesyncAgent(agent: ManagedAgent): string {
   if (agent.model) claude.model = agent.model;
   if (agent.tools?.length) claude.tools = agent.tools.join(", ");
   if (Object.keys(claude).length) front.claudecode = claude;
-  if (agent.codexExtra && Object.keys(agent.codexExtra).length) front.codexcli = agent.codexExtra;
+  const codex: Record<string, unknown> = { ...agent.codexExtra };
+  if (agent.codexModel) codex.model = agent.codexModel;
+  if (agent.codexReasoningEffort) codex.model_reasoning_effort = agent.codexReasoningEffort;
+  if (Object.keys(codex).length) front.codexcli = codex;
   const body = agent.body.endsWith("\n") ? agent.body : `${agent.body}\n`;
   return `---\n${stringifyYaml(front)}---\n${body}`;
 }
@@ -119,7 +122,10 @@ function fromRulesyncAgent(reader: Reader, path: string, text: string): ManagedA
   const { model, tools, ...claudeExtra } = (data.claudecode ?? {}) as Record<string, unknown>;
   // Explicitly empty tools ("no tools") cannot be shown in the form; keep it as an extra.
   if (tools !== undefined && stringList(tools) === undefined) claudeExtra.tools = tools;
-  const codexExtra = (data.codexcli ?? {}) as Record<string, unknown>;
+  const { model: codexModel, model_reasoning_effort: codexEffort, ...codexExtra } = (data.codexcli ?? {}) as Record<string, unknown>;
+  // Values the form cannot show (not a string) stay as extras.
+  if (codexModel !== undefined && typeof codexModel !== "string") codexExtra.model = codexModel;
+  if (codexEffort !== undefined && typeof codexEffort !== "string") codexExtra.model_reasoning_effort = codexEffort;
   const targets = (stringList(data.targets) ?? [])
     .map((t) => RULESYNC_TO_TOOL[t])
     .filter((t): t is ToolId => Boolean(t));
@@ -130,6 +136,8 @@ function fromRulesyncAgent(reader: Reader, path: string, text: string): ManagedA
     model: str(model),
     tools: stringList(tools),
     targets,
+    ...(str(codexModel) ? { codexModel: str(codexModel) } : {}),
+    ...(str(codexEffort) ? { codexReasoningEffort: str(codexEffort) } : {}),
     ...(Object.keys(claudeExtra).length ? { claudeExtra } : {}),
     ...(Object.keys(codexExtra).length ? { codexExtra } : {}),
   };
@@ -156,6 +164,8 @@ function normalize(agent: ManagedAgent): ManagedAgent {
     model: agent.model?.trim() || undefined,
     tools: tools?.length ? tools : undefined,
     targets,
+    codexModel: agent.codexModel?.trim() || undefined,
+    codexReasoningEffort: agent.codexReasoningEffort?.trim() || undefined,
     ...(agent.claudeExtra && Object.keys(agent.claudeExtra).length ? { claudeExtra: agent.claudeExtra } : {}),
     ...(agent.codexExtra && Object.keys(agent.codexExtra).length ? { codexExtra: agent.codexExtra } : {}),
   };

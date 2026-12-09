@@ -13,7 +13,7 @@ import { listAgents, listSkills } from "./store";
 export type LossyField =
   /** Agent tool allowlist: a Codex agent can use every tool. */
   | { kind: "tools" }
-  /** Agent model: Codex uses its own default model. */
+  /** Agent model set for Claude Code only: Codex uses its default model (no Codex model set). */
   | { kind: "model" }
   /** Other frontmatter Codex does not have (e.g. permissionMode, allowed-tools, license). */
   | { kind: "key"; key: string }
@@ -41,7 +41,7 @@ export function agentLoss(a: ManagedAgent): LossyField[] {
   if (!a.targets.includes("codex")) return [];
   const out: LossyField[] = [];
   if (a.tools?.length) out.push({ kind: "tools" });
-  if (a.model?.trim()) out.push({ kind: "model" });
+  if (a.model?.trim() && !a.codexModel?.trim()) out.push({ kind: "model" });
   for (const key of Object.keys(a.claudeExtra ?? {})) if (!COSMETIC_AGENT_KEYS.has(key)) out.push({ kind: "key", key });
   return out;
 }

@@ -12,7 +12,7 @@ import { saveManagedRule, writeManagedMcp } from "./config-store";
 import { codexLoss, CODEX_RULE_MAX_BYTES, ruleImports } from "./lossy";
 import { nodeWorkerRunner } from "./node-runner";
 import { apply, preview, type PipelineRunners } from "./pipeline";
-import { writeAgent, writeSkill } from "./store";
+import { listAgents, saveAgent, writeAgent, writeSkill } from "./store";
 
 let root: string, ctx: PathContext;
 const runners: PipelineRunners = { worker: nodeWorkerRunner, claude: null };
@@ -117,4 +117,27 @@ test("codexLoss lists every stored item Codex gets only in part, applied or not"
     (await codexLoss(ctx)).map((i) => `${i.type}:${i.name}`),
     ["agent:rev", "skill:fix", "mcp:api", "mcp:old"],
   );
+});
+
+test("per-tool model (#36): Claude Code gets its model, Codex its own model and effort", async () => {
+  await writeAgent(ctx, { name: "rev", description: "Reviews", body: "Review it.", model: "opus", targets: ["claude", "codex"], codexExtra: { sandbox_mode: "read-only" } });
+  // The renderer sends no extras; the Codex fields are ordinary fields.
+  await saveAgent(ctx, { name: "rev", description: "Reviews", body: "Review it.", model: "opus", targets: ["claude", "codex"], codexModel: "gpt-6.2-sol", codexReasoningEffort: "high" }, "rev");
+  const set = await preview(ctx, runners);
+  assert.match(after(set, ".claude/agents/rev.md"), /model: opus/);
+  assert.doesNotMatch(after(set, ".claude/agents/rev.md"), /gpt-6|high/);
+  const codex = parseToml(after(set, ".codex/agents/rev.toml"));
+  assert.equal(codex.model, "gpt-6.2-sol");
+  assert.equal(codex.model_reasoning_effort, "high");
+  assert.equal(codex.sandbox_mode, "read-only"); // kept extra
+  // A Codex model of its own: the Claude model is not reported as lost.
+  assert.equal(set.warnings.find((w) => w.kind === "codex-lossy"), undefined);
+
+  // Clearing the fields removes them from the Codex file.
+  await saveAgent(ctx, { name: "rev", description: "Reviews", body: "Review it.", model: "opus", targets: ["claude", "codex"] }, "rev");
+  const [rev] = await listAgents(ctx);
+  assert.deepEqual([rev!.codexModel, rev!.codexReasoningEffort, rev!.codexExtra], [undefined, undefined, { sandbox_mode: "read-only" }]);
+  const cleared = parseToml(after(await preview(ctx, runners), ".codex/agents/rev.toml"));
+  assert.equal(cleared.model, undefined);
+  assert.equal(cleared.model_reasoning_effort, undefined);
 });

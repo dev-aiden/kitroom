@@ -251,6 +251,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
    - **Description**: *when* the tool should use this agent.
    - **Apply to**: Claude Code and/or Codex CLI. Skills, rules and MCP servers have the same choice, per item. Untick a tool and the next apply removes what Kitroom wrote for it (kept if you edited the file since; backed up, `Undo` restores it).
    - **Model / Tools**: Claude Code only. Optional.
+   - **Codex model / Codex reasoning effort** (shown when Codex is ticked): Codex only, e.g. `opus` for Claude Code and a Codex model with `high` effort for Codex. Empty = Codex's default. Reasoning levels depend on the model.
    - **Instructions**: the agent's system prompt.
 3. `Create agent` → `Preview & apply` → `Apply N change(s)`
 

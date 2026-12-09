@@ -18,12 +18,15 @@ interface Draft {
   model: string;
   tools: string;
   targets: ToolId[];
+  /** Agents only: Codex's own model and reasoning effort. */
+  codexModel: string;
+  codexEffort: string;
   /** Skills only. */
   userOnly: boolean;
   argumentHint: string;
 }
 
-const EMPTY: Draft = { name: "", description: "", body: "", model: "", tools: "", targets: [...WRITABLE_AGENT_TOOLS], userOnly: false, argumentHint: "" };
+const EMPTY: Draft = { name: "", description: "", body: "", model: "", tools: "", targets: [...WRITABLE_AGENT_TOOLS], codexModel: "", codexEffort: "", userOnly: false, argumentHint: "" };
 
 type Managed = ManagedAgent | ManagedSkill;
 
@@ -31,7 +34,19 @@ function toDraft(a: Managed): Draft {
   const model = "model" in a ? (a.model ?? "") : "";
   const tools = "tools" in a ? (a.tools?.join(", ") ?? "") : "";
   const skill = a as ManagedSkill;
-  return { name: a.name, description: a.description, body: a.body, model, tools, targets: a.targets, userOnly: skill.userOnly ?? false, argumentHint: skill.argumentHint ?? "" };
+  const agent = a as ManagedAgent;
+  return {
+    name: a.name,
+    description: a.description,
+    body: a.body,
+    model,
+    tools,
+    targets: a.targets,
+    codexModel: agent.codexModel ?? "",
+    codexEffort: agent.codexReasoningEffort ?? "",
+    userOnly: skill.userOnly ?? false,
+    argumentHint: skill.argumentHint ?? "",
+  };
 }
 
 function fromDraft(kind: ManagedKind, d: Draft): Managed {
@@ -41,6 +56,8 @@ function fromDraft(kind: ManagedKind, d: Draft): Managed {
     ...base,
     model: d.model.trim() || undefined,
     tools: d.tools.split(",").map((x) => x.trim()).filter(Boolean),
+    codexModel: d.codexModel.trim() || undefined,
+    codexReasoningEffort: d.codexEffort.trim() || undefined,
   };
 }
 
@@ -371,6 +388,21 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
               </Field>
               <Field label={t("agents.tools")} hint={t("agents.toolsHint")}>
                 <input className="input font-mono" value={draft.tools} onChange={(e) => set("tools", e.target.value)} placeholder="Read, Grep, Glob" />
+              </Field>
+            </div>
+          )}
+          {kind === "agent" && draft.targets.includes("codex") && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label={t("agents.codexModel")} hint={t("agents.codexModelHint")}>
+                <input className="input font-mono" value={draft.codexModel} onChange={(e) => set("codexModel", e.target.value)} />
+              </Field>
+              <Field label={t("agents.codexEffort")} hint={t("agents.codexEffortHint")}>
+                <input className="input font-mono" list="codex-efforts" value={draft.codexEffort} onChange={(e) => set("codexEffort", e.target.value)} />
+                <datalist id="codex-efforts">
+                  {["low", "medium", "high", "xhigh", "max", "ultra"].map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
               </Field>
             </div>
           )}

@@ -196,6 +196,10 @@ export interface ManagedAgent {
   tools?: string[];
   /** Tools to apply this agent to. */
   targets: ToolId[];
+  /** Codex model for this agent (`model` in the Codex agent file). Empty = Codex's default. */
+  codexModel?: string;
+  /** Codex reasoning effort (`model_reasoning_effort`), e.g. "high". Levels depend on the model. */
+  codexReasoningEffort?: string;
   /**
    * Other Claude Code frontmatter fields kept from an imported agent (color,
    * permissionMode, hooks, ...). Not editable in the app; kept on save.

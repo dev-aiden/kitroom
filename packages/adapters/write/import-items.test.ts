@@ -52,7 +52,9 @@ test("imports agents with tool-specific fields and applying changes nothing", as
   const reviewer = (await listAgents(ctx)).find((a) => a.name === "reviewer")!;
   assert.deepEqual(reviewer.targets, ["claude", "codex"]);
   assert.deepEqual(reviewer.claudeExtra, { color: "blue", permissionMode: "plan" });
-  assert.deepEqual(reviewer.codexExtra, { model: "gpt-5", sandbox_mode: "read-only" });
+  // The Codex model becomes the editable "Codex model" field; other Codex keys stay extras.
+  assert.equal(reviewer.codexModel, "gpt-5");
+  assert.deepEqual(reviewer.codexExtra, { sandbox_mode: "read-only" });
 
   const diff = await changed();
   assert.deepEqual(
