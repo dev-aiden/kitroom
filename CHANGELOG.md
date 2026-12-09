@@ -2,18 +2,21 @@
 
 ## [Unreleased]
 
-### Added
-- Claude settings → Keybindings: Claude Code's keyboard shortcuts (`~/.claude/keybindings.json`, global only). Change, add (e.g. `command:compact`) or turn off keys, with checks for mistakes Claude Code silently ignores (unknown modifier, space next to `+`, keys that cannot be changed, duplicates). Templates: edit the prompt in your editor (Ctrl+E), turn off Ctrl+S, shortcuts for `/compact` and `/clear`.
+## [0.3.0]
 
-- MCP: servers your tools cannot start are marked — a stdio command not on PATH, a command file that does not exist, or a URL that is not http(s). Nothing is run to check.
-- Claude settings → Permissions: rules that never take effect are struck through with the reason — a rule Claude Code never reaches because an earlier list (Deny, then Ask, then Allow) already matches it, or one a broader rule in the same list already covers.
-- Preview: warns when a file would get a token in a well-known format (GitHub, Anthropic, OpenAI, AWS, Slack, Google, GitLab, Stripe, npm, private keys), showing only the kind and the file. Global `settings.json` and `config.toml` are skipped because they hold MCP and env secrets on purpose.
+### Added
 - Settings bundles: `Export bundle…` saves chosen agents, skills, rules, MCP servers, permissions, hooks, general settings, output styles and keybindings of the current scope in one `.kitroom.json` file. Secret values become `${VAR}` references (listed in the bundle), and items that still contain a token cannot be exported.
 - Settings bundles: `Import bundle…` brings a bundle into the current scope. Each item shows whether it is new, adds to, differs from or matches yours, with a diff; you choose what to import and whether the bundle replaces yours, and type the secret values it left out. Kinds Kitroom does not manage yet are imported from your tools first, so the bundle adds to them. Only Kitroom's lists change; the tools change on the next apply.
 - Overview → **Compare tools**: a table of what each tool supports (rules, agents, skills, commands, MCP, hooks, permissions, output styles, keybindings) and what Kitroom does with it, with notes where tools differ. Unchecked cells say "Not checked" rather than guessing.
 - Lists show which items Codex gets only in part: an amber **Codex · check** chip (hover for details) on agents, skills and MCP servers, and a note under **Apply to** in the form and on Rules. A plain **Codex CLI** chip means the item carries over as it is. Rules now also flag `@path` imports (Codex has no imports) and text past the 32 KB Codex reads by default, in the lists and in the preview.
-- Rules: unticking a tool in **Apply to** now removes the `CLAUDE.md` / `AGENTS.md` Kitroom wrote for it on the next apply, so that tool stops reading the rules — as agents, skills and MCP servers already did. A file edited since is kept; backup and undo as usual.
+- Claude settings → Keybindings: Claude Code's keyboard shortcuts (`~/.claude/keybindings.json`, global only). Change, add (e.g. `command:compact`) or turn off keys, with checks for mistakes Claude Code silently ignores (unknown modifier, space next to `+`, keys that cannot be changed, duplicates). Templates: edit the prompt in your editor (Ctrl+E), turn off Ctrl+S, shortcuts for `/compact` and `/clear`.
+- MCP: servers your tools cannot start are marked — a stdio command not on PATH, a command file that does not exist, or a URL that is not http(s). Nothing is run to check.
+- Claude settings → Permissions: rules that never take effect are struck through with the reason — a rule Claude Code never reaches because an earlier list (Deny, then Ask, then Allow) already matches it, or one a broader rule in the same list already covers.
+- Preview: warns when a file would get a token in a well-known format (GitHub, Anthropic, OpenAI, AWS, Slack, Google, GitLab, Stripe, npm, private keys), showing only the kind and the file. Global `settings.json` and `config.toml` are skipped because they hold MCP and env secrets on purpose.
 - Preview (project): warns about root `.env` files that `.gitignore` does not ignore, and the project MCP secret warning now also covers secret-looking arguments and URL query values.
+
+### Changed
+- Rules: unticking a tool in **Apply to** now removes the `CLAUDE.md` / `AGENTS.md` Kitroom wrote for it on the next apply, so that tool stops reading the rules — as agents, skills and MCP servers already did. A file edited since is kept; backup and undo as usual.
 
 ## [0.2.0]
 
