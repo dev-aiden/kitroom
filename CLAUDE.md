@@ -56,7 +56,7 @@
 - Codex `config.toml`·`.mcp.json`은 실제 파일을 스테이징에 복사해 다른 키를 보존
 - 적용할 도구는 항목마다(에이전트·스킬·규칙·MCP 서버 `targets`) 고른다 (#37). 도구를 빼면 그 도구 쪽 출력이 다음 적용에서 사라진다: 항목 파일은 `state.managed` 해시가 같을 때 `delete`, MCP는 공유 파일에서 그 서버만 빠짐, 규칙 파일(CLAUDE.md·AGENTS.md)은 규칙을 관리 중이고 Kitroom이 쓴 그대로일 때만 `delete`(관리 중단 때는 남김)
 - `~/.codex/AGENTS.override.md`가 있으면 미리보기에서 경고 (Codex가 AGENTS.md 대신 읽음)
-- Codex에 안 넘어가는 설정은 미리보기 `codex-lossy` 경고 (`write/lossy.ts`, #33): 에이전트 tools·model·Claude 전용 키(color 제외), 스킬의 Codex가 못 쓰는 키, MCP SSE, `${VAR}`가 다른 글자와 섞인 헤더. Codex 쪽 파일이 바뀌는 항목만. 주장마다 `lossy.test.ts`가 실제 rulesync 출력으로 확인하므로 rulesync를 올리면 같이 본다
+- Codex에 안 넘어가는 설정은 미리보기 `codex-lossy` 경고 (`write/lossy.ts`, #33): 에이전트 tools·model·Claude 전용 키(color 제외), 스킬의 Codex가 못 쓰는 키, MCP SSE, `${VAR}`가 다른 글자와 섞인 헤더, 규칙의 `@경로` 불러오기(코드 밖, 경로처럼 보이는 것만)·32KB(`project_doc_max_bytes` 기본값) 초과. Codex 쪽 파일이 바뀌는 항목만. 목록·편집 화면은 IPC `codexLoss`(저장된 항목 기준, 값은 보내지 않음)로 같은 판단을 배지로 보여 준다 (#35) 주장마다 `lossy.test.ts`가 실제 rulesync 출력으로 확인하므로 rulesync를 올리면 같이 본다
 - Claude Code 세션 안에서 실행된 앱은 전역 Claude MCP 변경을 막는다 (Claude Code가 세션 안 stdin 추가를 거부하므로 우회하지 않음)
 
 ### 가져오기와 보존

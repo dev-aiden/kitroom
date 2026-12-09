@@ -39,7 +39,7 @@ import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
-import { agentLoss, mcpLoss, skillLoss, type LossyItem } from "./lossy";
+import { agentLoss, mcpLoss, ruleLoss, skillLoss, type LossyItem } from "./lossy";
 import { editedOutside, managedPartsHash, sharedFiles } from "./managed-parts";
 import { mcpHasLiteralSecret, newTokens, unignoredEnvFiles, type TokenKind } from "./secret-lint";
 import { buildClaudeSettings, permissionListsOf } from "./claude-settings";
@@ -622,6 +622,10 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
         const fields = mcpLoss(m);
         if (fields.length) lossy.push({ type: "mcp", name: m.name, fields });
       }
+    }
+    if (rule && changing.has(codex.rulesFile)) {
+      const fields = ruleLoss(rule);
+      if (fields.length) lossy.push({ type: "rule", name: "AGENTS.md", fields });
     }
     if (lossy.length) warnings.push({ kind: "codex-lossy", items: lossy });
 

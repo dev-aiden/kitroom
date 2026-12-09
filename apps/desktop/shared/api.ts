@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ItemImportResult, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -135,6 +135,8 @@ export interface KitroomApi {
   unmanageMcp(): Promise<void>;
   /** Managed servers that cannot start (command not on PATH, missing file, bad URL). Runs nothing. */
   checkMcp(): Promise<McpProblem[]>;
+  /** Managed items Codex gets only in part (no secret values). */
+  codexLoss(): Promise<LossyItem[]>;
 
   /** What the current scope could put into a settings bundle (no values, only which fields become ${VAR}). */
   bundleCandidates(): Promise<BundleCandidate[]>;
@@ -249,6 +251,7 @@ export const IPC = {
   importMcp: "forge:import-mcp",
   unmanageMcp: "forge:unmanage-mcp",
   checkMcp: "forge:check-mcp",
+  codexLoss: "forge:codex-loss",
   bundleCandidates: "forge:bundle-candidates",
   exportBundle: "forge:export-bundle",
   openBundle: "forge:open-bundle",

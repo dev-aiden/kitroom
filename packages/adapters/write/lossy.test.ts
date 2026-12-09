@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import type { PathContext } from "../types";
-import { writeManagedMcp } from "./config-store";
+import { saveManagedRule, writeManagedMcp } from "./config-store";
+import { codexLoss, CODEX_RULE_MAX_BYTES, ruleImports } from "./lossy";
 import { nodeWorkerRunner } from "./node-runner";
 import { apply, preview, type PipelineRunners } from "./pipeline";
 import { writeAgent, writeSkill } from "./store";
@@ -80,4 +81,40 @@ test("no warning once the Codex output is already up to date, or for Claude-only
 
   await writeAgent(ctx, { name: "solo", description: "Claude only", body: "x", tools: ["Read"], targets: ["claude"] });
   assert.equal((await preview(ctx, runners)).warnings.find((w) => w.kind === "codex-lossy"), undefined);
+});
+
+test("rule: @imports outside code, and length past what Codex reads", async () => {
+  const body = [
+    "# Rules",
+    "See @README.md and @docs/style.md, also @~/.claude/personal.md.",
+    "Mail me at dev@example.com or ping @alice. `@inline/code.md` is code.",
+    "```",
+    "@fenced/file.md",
+    "```",
+  ].join("\n");
+  assert.deepEqual(ruleImports(body), ["README.md", "docs/style.md", "~/.claude/personal.md"]);
+
+  await saveManagedRule(ctx, { body, targets: ["claude", "codex"] });
+  const set = await preview(ctx, runners);
+  assert.deepEqual(set.warnings.find((w) => w.kind === "codex-lossy"), {
+    kind: "codex-lossy",
+    items: [{ type: "rule", name: "AGENTS.md", fields: ["README.md", "docs/style.md", "~/.claude/personal.md"].map((path) => ({ kind: "import", path })) }],
+  });
+  // rulesync writes the same text: the import line stays a plain line in AGENTS.md.
+  assert.match(after(set, ".codex/AGENTS.md"), /See @README\.md and @docs\/style\.md/);
+
+  await saveManagedRule(ctx, { body: "x".repeat(CODEX_RULE_MAX_BYTES + 1), targets: ["claude", "codex"] });
+  const [big] = await codexLoss(ctx);
+  assert.equal(big?.type, "rule");
+  assert.ok(big?.fields.length === 1 && big.fields[0]!.kind === "size" && big.fields[0]!.bytes > CODEX_RULE_MAX_BYTES);
+  await saveManagedRule(ctx, { body, targets: ["claude"] });
+  assert.deepEqual(await codexLoss(ctx), []);
+});
+
+test("codexLoss lists every stored item Codex gets only in part, applied or not", async () => {
+  await setup();
+  assert.deepEqual(
+    (await codexLoss(ctx)).map((i) => `${i.type}:${i.name}`),
+    ["agent:rev", "skill:fix", "mcp:api", "mcp:old"],
+  );
 });

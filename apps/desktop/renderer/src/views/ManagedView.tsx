@@ -3,6 +3,7 @@ import { WRITABLE_AGENT_TOOLS, type ManagedAgent, type ManagedKind, type Managed
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
+import { CodexChip, LossHint, useCodexLoss } from "../components/CodexLoss";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
 import { TemplatePicker } from "../components/TemplatePicker";
 import type { LegacyCommand } from "../../../shared/api";
@@ -120,9 +121,11 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
   const lang = useLang();
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const [loss, reloadLoss] = useCodexLoss();
 
   const refresh = useCallback(async () => {
     setItems(await cfg.list());
+    await reloadLoss();
     if (kind === "skill") setCommands(await window.kitroom.listCommands());
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -266,11 +269,15 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
                 <div className="truncate text-[13px] text-neutral-100">{a.name}</div>
                 <div className="truncate text-xs text-neutral-500">{a.description}</div>
                 <div className="mt-1 flex gap-1">
-                  {a.targets.map((x) => (
-                    <Badge key={x} className="border-neutral-700 text-neutral-400">
-                      {TOOL_LABEL[x]}
-                    </Badge>
-                  ))}
+                  {a.targets.map((x) =>
+                    x === "codex" ? (
+                      <CodexChip key={x} fields={loss[`${kind}:${a.name}`]} />
+                    ) : (
+                      <Badge key={x} className="border-neutral-700 text-neutral-400">
+                        {TOOL_LABEL[x]}
+                      </Badge>
+                    ),
+                  )}
                 </div>
               </button>
             </li>
@@ -338,6 +345,7 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
           </Field>
           <Field label={t("agents.applyTo")}>
             <TargetPicker value={draft.targets} onChange={(v) => set("targets", v)} />
+            {editing && draft.targets.includes("codex") && <LossHint fields={loss[`${kind}:${editing}`]} />}
           </Field>
           {kind === "skill" && (
             <div className="grid grid-cols-2 gap-4">

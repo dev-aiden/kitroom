@@ -4,6 +4,7 @@ import type { McpProblemKind } from "../../../shared/api";
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
+import { CodexChip, LossHint, useCodexLoss } from "../components/CodexLoss";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
 import { TemplatePicker } from "../components/TemplatePicker";
 import { errorText } from "../format";
@@ -73,14 +74,16 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
   const [picking, setPicking] = useState(false);
   const lang = useLang();
 
+  const [loss, reloadLoss] = useCodexLoss();
   const [problems, setProblems] = useState<Record<string, McpProblemKind>>({});
 
   const load = useCallback(async () => {
     setServers(await window.kitroom.listMcp());
+    await reloadLoss();
     // The check only reads the disk; a failure just means no warnings.
     const found = await window.kitroom.checkMcp().catch(() => []);
     setProblems(Object.fromEntries(found.map((p) => [p.name, p.kind])));
-  }, []);
+  }, [reloadLoss]);
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -209,11 +212,15 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
                 </div>
                 <div className="truncate font-mono text-[11px] text-neutral-500">{s.command ?? s.url}</div>
                 <div className="mt-1 flex gap-1">
-                  {s.targets.map((x) => (
-                    <Badge key={x} className="border-neutral-700 text-neutral-400">
-                      {TOOL_LABEL[x]}
-                    </Badge>
-                  ))}
+                  {s.targets.map((x) =>
+                    x === "codex" ? (
+                      <CodexChip key={x} fields={loss[`mcp:${s.name}`]} />
+                    ) : (
+                      <Badge key={x} className="border-neutral-700 text-neutral-400">
+                        {TOOL_LABEL[x]}
+                      </Badge>
+                    ),
+                  )}
                 </div>
               </button>
             </li>
@@ -260,6 +267,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
             </div>
             <Field label={t("agents.applyTo")}>
               <TargetPicker value={draft.targets} onChange={(v) => set("targets", v)} />
+              {editing && draft.targets.includes("codex") && <LossHint fields={loss[`mcp:${editing}`]} />}
             </Field>
             {codexExtra && (
               <Field label={t("mcp.codexExtra")} hint={t("mcp.codexExtraHint")}>

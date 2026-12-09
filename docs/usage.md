@@ -142,7 +142,8 @@ Agents, Skills, Rules and MCP all work the same way.
 2. **Preview & apply** — the button at the top right opens a review window:
    - which files will be `created` / `modified` / `deleted`;
    - the exact lines that change in each file (green = added, red = removed);
-   - warnings to read first (yellow). For example, settings Codex does not get when an item goes to both tools: an agent's tool list (in Codex the agent can use every tool) and model, Claude-only skill fields such as `allowed-tools`, MCP servers over SSE, and headers that mix `${VAR}` with other text (Codex sends them as written).
+   - warnings to read first (yellow). For example, settings Codex does not get when an item goes to both tools: an agent's tool list (in Codex the agent can use every tool) and model, Claude-only skill fields such as `allowed-tools`, MCP servers over SSE, headers that mix `${VAR}` with other text (Codex sends them as written), and rule lines that import another file (`@docs/style.md`; Codex has no imports) or rules longer than the 32 KB Codex reads by default.
+     The same check runs on the lists: an item Codex gets only in part shows an amber **Codex · check** chip instead of **Codex CLI** (hover for the details), and its form lists what to check. A plain **Codex CLI** chip means the item carries over as it is.
 3. **Apply N change(s)** — when it looks right. Originals are backed up before anything is written.
 4. **Undo** — `Apply history` at the bottom left; `Undo` restores everything from that apply.
 

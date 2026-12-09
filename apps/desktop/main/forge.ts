@@ -36,6 +36,7 @@ import {
   parseBundle,
   planBundleImport,
   checkMcpServers,
+  codexLoss,
   listOutputStyles,
   saveOutputStyle,
   deleteOutputStyle,
@@ -273,6 +274,7 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     if (!list) return [];
     return checkMcpServers(list, { PATH: await resolvedPath(), PATHEXT: process.env.PATHEXT, project: c.project });
   });
+  handle(IPC.codexLoss, () => codexLoss(ctx()));
   handle(IPC.unmanageMcp, () => unmanageMcp(ctx()));
 
   handle(IPC.getPermissions, () => readManagedPermissions(ctx()));

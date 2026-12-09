@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Change, ChangeSet, CommandChange } from "../../../shared/api";
 import { useT } from "../i18n";
 import { Badge } from "./Badges";
+import { lossText } from "./CodexLoss";
 import { DiffView } from "./DiffView";
 import { TOOL_LABEL } from "./Form";
 
@@ -95,15 +96,7 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                               {t(`preview.lossyType.${item.type}`)} {item.name}
                             </span>
                             {": "}
-                            {item.fields
-                              .map((f) =>
-                                f.kind === "key"
-                                  ? f.key
-                                  : f.kind === "header"
-                                    ? t("preview.lossy.header", { name: f.name })
-                                    : t(`preview.lossy.${f.kind}`),
-                              )
-                              .join(", ")}
+                            {item.fields.map((f) => lossText(t, f)).join(", ")}
                           </li>
                         ))}
                       </ul>

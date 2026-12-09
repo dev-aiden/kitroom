@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ManagedRule } from "@kitroom/model";
 import { useApplyFlow } from "../apply-flow";
 import type { GalleryTemplate } from "@kitroom/model/gallery";
+import { LossHint, useCodexLoss } from "../components/CodexLoss";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
 import { TemplatePicker } from "../components/TemplatePicker";
 import { errorText } from "../format";
@@ -16,11 +17,14 @@ export function RulesView({ shortPath }: { shortPath(path: string): string }) {
   const [picking, setPicking] = useState(false);
   const lang = useLang();
 
+  const [loss, reloadLoss] = useCodexLoss();
+
   const load = useCallback(async () => {
     const r = await window.kitroom.getRule();
     setRule(r);
     setDraft(r);
-  }, []);
+    await reloadLoss();
+  }, [reloadLoss]);
 
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
@@ -100,6 +104,7 @@ export function RulesView({ shortPath }: { shortPath(path: string): string }) {
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
             <Field label={t("agents.applyTo")}>
               <TargetPicker value={draft.targets} onChange={(targets) => setDraft({ ...draft, targets })} />
+              {draft.targets.includes("codex") && <LossHint fields={loss["rule:AGENTS.md"]} />}
             </Field>
             <Field label={t("rules.body")}>
               <textarea
