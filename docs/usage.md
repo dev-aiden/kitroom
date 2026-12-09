@@ -146,6 +146,8 @@ Agents, Skills, Rules and MCP all work the same way.
      The same check runs on the lists: an item Codex gets only in part shows an amber **Codex · check** chip instead of **Codex CLI** (hover for the details), and its form lists what to check. A plain **Codex CLI** chip means the item carries over as it is.
 3. **Apply N change(s)** — when it looks right. Originals are backed up before anything is written.
 4. **Undo** — `Apply history` at the bottom left; `Undo` restores everything from that apply.
+   - `All…` opens every apply of this scope, newest first. Open one to see what it changed in each file (secrets masked as in the preview). `Back to right after this` undoes every later apply, newest first; files you edited since are kept.
+   - Undo restores the tool files only. Kitroom's own lists stay, so the next preview offers those changes again.
 
 > Secrets (tokens, passwords, …) are always shown as `••••` on screen and in the preview.
 

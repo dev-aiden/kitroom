@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Apply history → **All…**: every apply of the scope, newest first, with what each one changed per file (masked like the preview), `Undo`, and **Back to right after this**, which undoes every later apply newest first. New applies keep a copy of what they wrote so the diff stays available.
 - Agents: **Codex model** and **Codex reasoning effort** fields (shown when Codex is ticked), so one agent can use a Claude model in Claude Code and its own model and effort in Codex. Imported Codex `model` values move into the field; an agent with a Codex model no longer gets the "model" note for Codex.
 - **Tool differences…** on the Apply to bar: how many agents, skills, rules and MCP servers Claude Code and Codex each end up with in the current scope, and the items only one has. `Add to …` adds the other tool (importing the item first if Kitroom does not manage it yet; for MCP, all servers). The tools change on the next apply.
 - Import conflicts: when Claude Code and Codex had the same agent, skill, rule or MCP server with different content, a bar above the list offers **Compare and choose…** until the first apply. See both versions as a diff and keep either one per item (Claude Code's was always used before). MCP values stay hidden.

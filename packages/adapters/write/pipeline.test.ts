@@ -11,7 +11,8 @@ import { nodeWorkerRunner } from "./node-runner";
 import type { PipelineRunners } from "./pipeline";
 
 const runners: PipelineRunners = { worker: nodeWorkerRunner, claude: null };
-import { apply, assertWritable, ConflictError, history, preview, undo } from "./pipeline";
+import { apply, applyDetail, assertWritable, ConflictError, history, preview, restoreTo, undo } from "./pipeline";
+import { writeManagedMcp } from "./config-store";
 import { deleteAgent, deleteSkill, listAgents, listSkills, saveAgent, saveSkill } from "./store";
 
 let root: string;
@@ -227,4 +228,34 @@ test("never writes into claude.ai synced skills", () => {
   assert.throws(() => assertWritable(ctx, synced), /managed by another app/);
   assert.doesNotThrow(() => assertWritable(ctx, claudeSkill()));
   assert.doesNotThrow(() => assertWritable(ctx, codexSkill()));
+});
+
+test("timeline: each apply's changes, masked, and restoring to a point (#42)", async () => {
+
+  await saveAgent(ctx, reviewer);
+  const first = await apply(ctx, await preview(ctx, runners), runners);
+  await saveAgent(ctx, { ...reviewer, body: "Review twice." }, reviewer.name);
+  await writeManagedMcp(ctx, [{ name: "db", transport: "stdio", command: "db-mcp", env: { DB_PASSWORD: "TIMELINE_SECRET" }, targets: ["codex"] }]);
+  const second = await apply(ctx, await preview(ctx, runners), runners);
+  await saveAgent(ctx, { ...reviewer, name: "helper", description: "Helps" });
+  const third = await apply(ctx, await preview(ctx, runners), runners);
+
+  const d2 = await applyDetail(ctx, second.id);
+  const agentFile = d2.files.find((f) => f.path === join(claudeAgents, "forge-reviewer.md"))!;
+  assert.equal(agentFile.action, "modify");
+  assert.match(agentFile.before!, /Review carefully/);
+  assert.match(agentFile.after!, /Review twice/);
+  const config = d2.files.find((f) => f.path.endsWith("config.toml"))!;
+  assert.doesNotMatch(config.after!, /TIMELINE_SECRET/);
+  assert.match(config.after!, /DB_PASSWORD/);
+
+  // Back to right after the first apply: the second and third are undone, newest first.
+  const r = await restoreTo(ctx, first.id, runners);
+  assert.deepEqual(r.undone, [third.id, second.id]);
+  assert.match(await readFile(join(claudeAgents, "forge-reviewer.md"), "utf8"), /Review carefully/);
+  assert.ok(!(await exists(join(claudeAgents, "helper.md"))));
+  assert.ok(!(await exists(join(toolHome(), ".codex", "config.toml"))) || !(await readFile(join(toolHome(), ".codex", "config.toml"), "utf8")).includes("db-mcp"));
+  assert.ok((await history(ctx)).filter((m) => m.undoneAt).length === 2);
+  // Nothing later is left: restoring again does nothing.
+  assert.deepEqual((await restoreTo(ctx, first.id, runners)).undone, []);
 });

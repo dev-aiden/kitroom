@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApplySummary, ChangeSet, DriftEntry } from "../../shared/api";
 import { PreviewDialog } from "./components/PreviewDialog";
+import { TimelineDialog } from "./components/TimelineDialog";
 import { errorText } from "./format";
 import { useLang, useT } from "./i18n";
 
@@ -31,6 +32,7 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ChangeSet | null>(null);
   const [busy, setBusy] = useState(false);
+  const [timeline, setTimeline] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const refreshHistory = useCallback(async () => setHistory(await window.kitroom.history()), []);
@@ -117,6 +119,19 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
     }
   }
 
+  /** Back to right after `id`: later applies are undone, newest first. */
+  async function restoreToApply(id: string) {
+    const r = await window.kitroom.restoreTo(id);
+    await refreshHistory();
+    await refreshDrift().catch(() => setDrift([]));
+    changed.current?.();
+    setNotice({
+      text:
+        t("timeline.restored", { n: r.undone.length }) +
+        (r.skipped.length ? " " + t("agents.keptEdited", { n: r.skipped.length, files: r.skipped.map(shortPath).join(", ") }) : ""),
+    });
+  }
+
   const previewButton = (disabled: boolean, title?: string) => (
     <button className="btn-primary" onClick={openPreview} disabled={busy || disabled} title={title ?? t("agents.previewTip")}>
       {busy && !preview ? t("agents.preparing") : t("agents.preview")}
@@ -175,8 +190,13 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
 
   const historyList = (
     <section className="max-h-[40%] overflow-y-auto border-t border-neutral-800">
-      <h3 className="sticky top-0 bg-neutral-950 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+      <h3 className="sticky top-0 flex items-center bg-neutral-950 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500">
         {t("agents.history")}
+        {history.length > 0 && (
+          <button className="ml-auto normal-case tracking-normal text-sky-400 hover:underline" onClick={() => setTimeline(true)}>
+            {t("timeline.open")}
+          </button>
+        )}
       </h3>
       {history.length === 0 && <p className="px-3 pb-3 text-xs text-neutral-600">{t("agents.historyEmpty")}</p>}
       <ul>
@@ -199,15 +219,15 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
     </section>
   );
 
-  const dialog = preview && (
-    <PreviewDialog
-      set={preview}
-      busy={busy}
-      error={previewError}
-      shortPath={shortPath}
-      onApply={applyPreview}
-      onCancel={() => setPreview(null)}
-    />
+  const dialog = (
+    <>
+      {preview && (
+        <PreviewDialog set={preview} busy={busy} error={previewError} shortPath={shortPath} onApply={applyPreview} onCancel={() => setPreview(null)} />
+      )}
+      {timeline && (
+        <TimelineDialog history={history} shortPath={shortPath} onUndo={undoApply} onRestore={restoreToApply} onClose={() => setTimeline(false)} />
+      )}
+    </>
   );
 
   return { busy, setError, setNotice, previewButton, banners, historyList, dialog };

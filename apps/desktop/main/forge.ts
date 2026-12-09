@@ -21,6 +21,8 @@ import {
   deleteSkill,
   displayChangeSet,
   history,
+  applyDetail,
+  restoreTo,
   importAgents,
   importGeneral,
   importOutputStyles,
@@ -354,6 +356,8 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.undo, async (id: string) => undo(ctx(), id, await runners()));
 
   handle(IPC.history, async () => (await history(ctx())).map(summary));
+  handle(IPC.applyDetail, (id: unknown) => applyDetail(ctx(), String(id)));
+  handle(IPC.restoreTo, async (id: unknown) => restoreTo(ctx(), String(id), await runners()));
 }
 
 /** Manifests hold MCP definitions (with secrets): only send what the UI needs. */

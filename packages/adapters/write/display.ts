@@ -95,7 +95,7 @@ export function maskClaudeSettings(text: string | null): string | null {
  * Which masker a tool file needs, by name. The only config.toml Kitroom writes is
  * Codex's (its folder may be $CODEX_HOME), and the only .mcp.json is Claude Code's.
  */
-function maskerFor(path: string): ((text: string | null) => string | null) | null {
+export function maskerFor(path: string): ((text: string | null) => string | null) | null {
   const name = basename(path);
   if (name === "config.toml") return maskCodexConfig;
   if (name === ".mcp.json") return maskMcpJson;

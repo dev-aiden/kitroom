@@ -59,6 +59,10 @@
 - Codex에 안 넘어가는 설정은 미리보기 `codex-lossy` 경고 (`write/lossy.ts`, #33): 에이전트 tools·model·Claude 전용 키(color 제외), 스킬의 Codex가 못 쓰는 키, MCP SSE, `${VAR}`가 다른 글자와 섞인 헤더, 규칙의 `@경로` 불러오기(코드 밖, 경로처럼 보이는 것만)·32KB(`project_doc_max_bytes` 기본값) 초과. Codex 쪽 파일이 바뀌는 항목만. 목록·편집 화면은 IPC `codexLoss`(저장된 항목 기준, 값은 보내지 않음)로 같은 판단을 배지로 보여 준다 (#35) 주장마다 `lossy.test.ts`가 실제 rulesync 출력으로 확인하므로 rulesync를 올리면 같이 본다
 - Claude Code 세션 안에서 실행된 앱은 전역 Claude MCP 변경을 막는다 (Claude Code가 세션 안 stdin 추가를 거부하므로 우회하지 않음)
 
+### 적용 기록 타임라인 (#42)
+- 적용 때 백업(`NNN.bak`)과 함께 쓴 내용 사본(`NNN.new`, 0600)도 남긴다. `applyDetail`은 파일별 전/후를 미리보기와 같은 규칙(`maskerFor`, `maskClaudeDef`)으로 가려서 준다. 사본이 없는 이전 백업은 지금 파일의 해시가 같을 때만 후 내용을 보여 준다
+- `restoreTo(id)`: 그 뒤의 되돌리지 않은 적용을 최근 것부터 `undo` — 되돌리기 규칙(사용자가 고친 파일은 남김)을 그대로 따른다. Kitroom 원본은 바꾸지 않는다
+
 ### 가져오기와 보존
 - 처음에 기존 설정을 가져와 합친다: `importAgents`/`importSkills`/`importRule`/`importMcp` (`write/import.ts`). 가져온 직후 적용은 "이미 최신"이어야 한다 — 테스트로 확인
 - 화면에 없는 필드는 읽기 전용으로 보존: 에이전트 `claudeExtra`·`codexExtra`, 스킬 `extra`(rulesync 형식: 최상위 키 + `claudecode` 섹션)와 묶음 파일, MCP `codexExtra`. 렌더러는 이 값을 보내지 않고, 저장할 때 저장된 값을 유지한다

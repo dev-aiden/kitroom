@@ -39,6 +39,7 @@ import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
+import { maskClaudeDef, maskerFor } from "./display";
 import { agentLoss, mcpLoss, ruleLoss, skillLoss, type LossyItem } from "./lossy";
 import { editedOutside, managedPartsHash, sharedFiles } from "./managed-parts";
 import { mcpHasLiteralSecret, newTokens, unignoredEnvFiles, type TokenKind } from "./secret-lint";
@@ -197,6 +198,8 @@ export interface ManifestEntry {
   afterHash: string | null;
   /** Backup file name inside the backup folder (for modify / delete). */
   backup: string | null;
+  /** Copy of what this apply wrote (create / modify), for the timeline. Missing in older backups. */
+  written?: string | null;
   /** Ownership record before this apply (hash in state.json, or null if not owned). */
   previouslyManaged: string | null;
 }
@@ -722,12 +725,18 @@ export async function apply(ctx: PathContext, set: ChangeSet, runners: Pick<Pipe
       backup = `${String(i).padStart(3, "0")}.bak`;
       await writeFileAtomic(join(dir, backup), c.before, 0o600);
     }
+    let written: string | null = null;
+    if (c.after !== null) {
+      written = `${String(i).padStart(3, "0")}.new`;
+      await writeFileAtomic(join(dir, written), c.after, 0o600);
+    }
     entries.push({
       path: c.path,
       action: c.action as ManifestEntry["action"],
       beforeHash: c.beforeHash,
       afterHash: c.after === null ? null : sha256(c.after),
       backup,
+      written,
       previouslyManaged: state.managed[c.path] ?? null,
     });
   }
@@ -875,4 +884,74 @@ export async function history(ctx: PathContext): Promise<ApplyManifest[]> {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// timeline (#42)
+
+export interface ApplyDetailFile {
+  path: string;
+  action: ManifestEntry["action"];
+  /** Masked like the preview. */
+  before: string | null;
+  after: string | null;
+  /** The written content is no longer known (older backup and the file changed since). */
+  afterUnknown?: boolean;
+}
+
+export interface ApplyDetail {
+  id: string;
+  createdAt: string;
+  undoneAt?: string;
+  files: ApplyDetailFile[];
+  commands: { name: string; before: ClaudeMcpDef | null; after: ClaudeMcpDef | null }[];
+}
+
+/** What one apply changed, file by file, masked for display. */
+export async function applyDetail(ctx: PathContext, id: string): Promise<ApplyDetail> {
+  const m = await readManifest(ctx, id);
+  const dir = join(forgePaths(ctx).backups, id);
+  const files: ApplyDetailFile[] = [];
+  for (const e of m.entries) {
+    const before = e.backup ? await readOrNull(join(dir, e.backup)) : null;
+    let after: string | null = null;
+    let afterUnknown = false;
+    if (e.afterHash !== null) {
+      if (e.written) after = await readOrNull(join(dir, e.written));
+      else {
+        // Older backups kept only the hash: the file itself still has it if untouched.
+        const now = await readOrNull(e.path);
+        if (now !== null && sha256(now) === e.afterHash) after = now;
+      }
+      afterUnknown = after === null;
+    }
+    const mask = maskerFor(e.path) ?? ((t: string | null) => t);
+    files.push({ path: e.path, action: e.action, before: mask(before), after: mask(after), ...(afterUnknown ? { afterUnknown } : {}) });
+  }
+  const commands = (m.commands ?? []).map((c) => ({ name: c.name, before: maskClaudeDef(c.before), after: maskClaudeDef(c.after) }));
+  return { id: m.id, createdAt: m.createdAt, ...(m.undoneAt ? { undoneAt: m.undoneAt } : {}), files, commands };
+}
+
+export interface RestoreResult extends UndoResult {
+  /** Applies undone, newest first. */
+  undone: string[];
+}
+
+/**
+ * Back to the state right after apply `id`: every later apply that is not undone
+ * yet is undone, newest first. Files edited since an apply are kept, as with undo.
+ */
+export async function restoreTo(ctx: PathContext, id: string, runners: Pick<PipelineRunners, "claude">): Promise<RestoreResult> {
+  const target = await readManifest(ctx, id);
+  const later = (await history(ctx))
+    .filter((m) => !m.undoneAt && m.id !== id && m.createdAt > target.createdAt)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const result: RestoreResult = { undone: [], restored: [], skipped: [] };
+  for (const m of later) {
+    const r = await undo(ctx, m.id, runners);
+    result.undone.push(m.id);
+    result.restored.push(...r.restored);
+    result.skipped.push(...r.skipped);
+  }
+  return result;
 }
