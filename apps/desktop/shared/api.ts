@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -143,6 +143,13 @@ export interface KitroomApi {
   resolveImportConflict(kind: ConflictKind, name: string, tool: ToolId): Promise<void>;
   /** Claude Code vs Codex in the write scope: counts and one-sided items. */
   parityReport(): Promise<ParityGroup[]>;
+  /** Saved profiles of the write scope. */
+  listProfiles(): Promise<ProfileSummary[]>;
+  /** Saves Kitroom's current lists as a profile (same name replaces; `id` replaces that one). */
+  saveProfile(name: string, id?: string): Promise<ProfileSummary>;
+  /** Replaces Kitroom's lists with a profile's, saving the current ones as "before switching" first. */
+  switchProfile(id: string, previousName: string): Promise<void>;
+  deleteProfile(id: string): Promise<void>;
   /** Adds the missing tool to a one-sided item (Kitroom's list only). */
   matchParity(kind: ParityKind, name: string): Promise<void>;
 
@@ -267,6 +274,10 @@ export const IPC = {
   importConflicts: "forge:import-conflicts",
   resolveImportConflict: "forge:resolve-import-conflict",
   parityReport: "forge:parity-report",
+  listProfiles: "forge:list-profiles",
+  saveProfile: "forge:save-profile",
+  switchProfile: "forge:switch-profile",
+  deleteProfile: "forge:delete-profile",
   matchParity: "forge:match-parity",
   bundleCandidates: "forge:bundle-candidates",
   exportBundle: "forge:export-bundle",

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Profiles…** on the Apply to bar: save Kitroom's lists of the current scope under a name (Work, Side project, …) and switch in one step. The lists before a switch are kept as "Before switching". Tools change on the next apply: items the profile does not have are removed then, with preview and undo. Profiles stay on this computer with secrets as they are, in user-only files.
+
 ## [0.4.0]
 
 ### Added

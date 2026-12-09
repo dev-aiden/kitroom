@@ -41,6 +41,10 @@ import {
   codexLoss,
   listImportConflicts,
   matchParity,
+  deleteProfile,
+  listProfiles,
+  saveProfile,
+  switchProfile,
   parityReport,
   type ParityKind,
   type ConflictKind,
@@ -285,6 +289,11 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.codexLoss, () => codexLoss(ctx()));
   handle(IPC.importConflicts, () => listImportConflicts(ctx()));
   handle(IPC.parityReport, () => parityReport(ctx()));
+  // Profile ids are checked against a fixed pattern inside the adapter.
+  handle(IPC.listProfiles, () => listProfiles(ctx()));
+  handle(IPC.saveProfile, (name: unknown, id: unknown) => saveProfile(ctx(), String(name), id === undefined || id === null ? undefined : String(id)));
+  handle(IPC.switchProfile, (id: unknown, previousName: unknown) => switchProfile(ctx(), String(id), String(previousName).slice(0, 60) || "Before switching"));
+  handle(IPC.deleteProfile, (id: unknown) => deleteProfile(ctx(), String(id)));
   // The item is looked up again in a fresh report; anything not one-sided is refused.
   handle(IPC.matchParity, (kind: unknown, name: unknown) => {
     if (!["agent", "skill", "rule", "mcp"].includes(String(kind))) throw new Error("Invalid request.");

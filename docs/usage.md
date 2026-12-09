@@ -173,6 +173,16 @@ The **Apply to** bar above Agents, Skills, Rules and MCP chooses the target.
 - Global and project items are **separate lists**.
 - Project originals stay on your computer (`~/.kitroom/projects/`); only the files the tools read are written into the project.
 
+### Profiles (work / side project / experiments)
+
+`Profiles…` on the **Apply to** bar saves Kitroom's lists of the current scope (agents, skills, rules, MCP servers, Claude settings) under a name and switches between them in one step.
+
+1. Type a name and `Save current as profile`. Saving under an existing name replaces it; `Save changes` updates the profile in use.
+2. `Switch` replaces Kitroom's lists with the profile's. The current lists are saved first as **Before switching**, so `Switch back` takes it back.
+3. `Preview & apply` then writes it to your tools: items the profile does not have are removed (backed up, undoable). A kind the profile does not manage at all (for example no MCP servers saved) is left alone in your tools.
+
+Profiles stay on this computer under `~/.kitroom` and keep secret values as they are, in user-only files. To share settings, use a bundle instead.
+
 ### Differences between Claude Code and Codex
 
 `Tool differences…` on the **Apply to** bar shows, for the current scope, how many agents, skills, rules and MCP servers each tool will have after the next apply (Kitroom's items by their **Apply to** tools, plus the tools' own files Kitroom does not manage), and the items only one tool has.

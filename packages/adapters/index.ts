@@ -113,6 +113,7 @@ export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/m
 export { listImportConflicts, resolveImportConflict, type ConflictKind, type ImportConflict } from "./write/import-conflicts";
 export { matchParity, parityReport, type ParityGroup, type ParityItem, type ParityKind } from "./write/parity";
 export { applyDetail, restoreTo, type ApplyDetail, type ApplyDetailFile, type RestoreResult } from "./write/pipeline";
+export { deleteProfile, listProfiles, saveProfile, switchProfile, PREVIOUS_PROFILE, type ProfileSummary } from "./write/profiles";
 export { codexLoss, type LossyField, type LossyItem } from "./write/lossy";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";

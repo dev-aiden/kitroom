@@ -8,6 +8,7 @@ import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SupportTable } from "./components/SupportTable";
 import { ParityDialog } from "./components/ParityDialog";
+import { ProfilesDialog } from "./components/ProfilesDialog";
 import { SOURCE_CHANGED } from "./apply-flow";
 import { errorText, makeShortPath } from "./format";
 import { I18nProvider, resolveLanguage, useLang, useT } from "./i18n";
@@ -59,6 +60,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [showSettings, setShowSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [parity, setParity] = useState(false);
+  const [profiles, setProfiles] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bundleNote, setBundleNote] = useState<string | null>(null);
   const [importing, setImporting] = useState<{ id: string; plan: BundleImportPlan } | null>(null);
@@ -244,7 +246,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {error && <div className="border-b border-red-900 bg-red-950/50 px-4 py-2 text-xs text-red-300">{error}</div>}
 
       {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude") && (
-        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
+        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} onProfiles={() => setProfiles(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
       {view === "agents" && <ManagedView key={`agent-${scope}-${project}-${sourceEpoch}`} kind="agent" shortPath={homePath} />}
@@ -331,6 +333,18 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
           }}
         />
       )}
+      {profiles && (
+        <ProfilesDialog
+          scope={scope}
+          onClose={(switched) => {
+            setProfiles(false);
+            if (switched) {
+              setBundleNote(t("profiles.switched", { name: switched }));
+              window.dispatchEvent(new Event(SOURCE_CHANGED));
+            }
+          }}
+        />
+      )}
       {parity && (
         <ParityDialog
           scope={scope}
@@ -376,6 +390,7 @@ function ScopeBar({
   onExport,
   onImport,
   onParity,
+  onProfiles,
   note,
   onDismissNote,
 }: {
@@ -386,6 +401,7 @@ function ScopeBar({
   onExport(): void;
   onImport(): void;
   onParity(): void;
+  onProfiles(): void;
   /** Result of the last bundle export / import, shown until dismissed. */
   note: string | null;
   onDismissNote(): void;
@@ -395,7 +411,7 @@ function ScopeBar({
     <button
       disabled={disabled}
       onClick={() => onChange(value)}
-      className={`rounded px-2.5 py-0.5 text-xs disabled:opacity-40 ${
+      className={`whitespace-nowrap rounded px-2.5 py-0.5 text-xs disabled:opacity-40 ${
         scope === value ? "bg-neutral-800 text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
       }`}
     >
@@ -404,12 +420,12 @@ function ScopeBar({
   );
   return (
     <div className="flex items-center gap-3 border-b border-neutral-800 bg-neutral-900/60 px-4 py-1.5">
-      <span className="text-xs text-neutral-400">{t("writeScope.label")}</span>
-      <div className="flex rounded-md border border-neutral-800 p-0.5">
+      <span className="shrink-0 whitespace-nowrap text-xs text-neutral-400">{t("writeScope.label")}</span>
+      <div className="flex shrink-0 rounded-md border border-neutral-800 p-0.5">
         {option("global", t("writeScope.global"))}
         {option("project", project ? t("writeScope.project", { name: shortPath(project) }) : t("writeScope.projectNone"), !project)}
       </div>
-      <span className="truncate text-xs text-neutral-500">
+      <span className="min-w-0 truncate text-xs text-neutral-500">
         {scope === "project" ? t("writeScope.projectNote") : project ? t("writeScope.globalNote") : t("writeScope.pickHint")}
       </span>
       {note && (
@@ -417,7 +433,10 @@ function ScopeBar({
           {note}
         </button>
       )}
-      <button className={`btn shrink-0 py-0.5 text-xs ${note ? "" : "ml-auto"}`} onClick={onParity}>
+      <button className={`btn shrink-0 py-0.5 text-xs ${note ? "" : "ml-auto"}`} onClick={onProfiles}>
+        {t("profiles.button")}
+      </button>
+      <button className="btn shrink-0 py-0.5 text-xs" onClick={onParity}>
         {t("parity.button")}
       </button>
       <button className="btn shrink-0 py-0.5 text-xs" onClick={onImport}>
