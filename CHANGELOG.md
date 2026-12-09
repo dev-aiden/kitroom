@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Tool differences…** on the Apply to bar: how many agents, skills, rules and MCP servers Claude Code and Codex each end up with in the current scope, and the items only one has. `Add to …` adds the other tool (importing the item first if Kitroom does not manage it yet; for MCP, all servers). The tools change on the next apply.
 - Import conflicts: when Claude Code and Codex had the same agent, skill, rule or MCP server with different content, a bar above the list offers **Compare and choose…** until the first apply. See both versions as a diff and keep either one per item (Claude Code's was always used before). MCP values stay hidden.
 
 ## [0.3.0]

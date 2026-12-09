@@ -171,6 +171,14 @@ The **Apply to** bar above Agents, Skills, Rules and MCP chooses the target.
 - Global and project items are **separate lists**.
 - Project originals stay on your computer (`~/.kitroom/projects/`); only the files the tools read are written into the project.
 
+### Differences between Claude Code and Codex
+
+`Tool differences…` on the **Apply to** bar shows, for the current scope, how many agents, skills, rules and MCP servers each tool will have after the next apply (Kitroom's items by their **Apply to** tools, plus the tools' own files Kitroom does not manage), and the items only one tool has.
+
+- `Add to Codex CLI` / `Add to Claude Code` adds the other tool to that item; `Add all N` does the whole kind.
+- An item marked **not in Kitroom yet** is imported first (for MCP, every server is imported so applying does not drop any). Items that cannot be imported say why (for example, no description).
+- Only Kitroom's lists change. `Preview & apply` then writes the files, with backup and undo.
+
 ### Share settings as a bundle
 
 `Export bundle…` at the right of the **Apply to** bar saves chosen items of the current scope (global or this project) in one `.kitroom.json` file, for a teammate or another computer.

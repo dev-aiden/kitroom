@@ -146,6 +146,10 @@
 - 입력란만 채운다(저장·적용은 사용자가). 규칙은 끝에 덧붙이기만. 지시문은 영어, 제목·소개는 한국어/영어
 - 비밀값 금지(MCP env·headers는 `${VAR}`만) — `npm test`가 검사. Codex가 `${VAR}` 헤더를 풀지 않으므로 토큰이 필요한 MCP 템플릿은 넣지 않는다
 
+### 도구 간 차이 (`write/parity.ts`, #38)
+- 지금 범위에서 Claude Code·Codex가 다음 적용 뒤 갖게 될 에이전트·스킬·규칙·MCP 수와 한쪽에만 있는 항목. Kitroom 항목은 `targets`, 관리 밖은 도구 파일(claude.ai 동기화 스킬·옛 `~/.codex/skills` 제외)
+- 맞추기는 대상 도구만 더한다. 관리 밖 항목은 그 항목만 가져온 뒤(`importAgents/importSkills`의 `only`), 규칙은 `importRule`, MCP는 적용이 목록 전체를 바꾸므로 `importMcp`로 전부 가져온 뒤. 메인은 새 보고서에서 다시 찾아 한쪽에만 있는 항목만 받는다
+
 ### 도구 비교표 (`packages/model/support.ts`, #34)
 - 한눈에 보기의 "도구 비교" 탭. 기능 × 도구마다 지원 수준(`yes`/`partial`/`no`/`unknown`)과 Kitroom이 하는 일(`write`/`move`/`read`). 확인하지 않은 것은 `unknown`("확인 안 됨")으로 두고 추측하지 않는다
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다

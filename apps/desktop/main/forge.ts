@@ -38,6 +38,9 @@ import {
   checkMcpServers,
   codexLoss,
   listImportConflicts,
+  matchParity,
+  parityReport,
+  type ParityKind,
   type ConflictKind,
   resolveImportConflict,
   listOutputStyles,
@@ -279,6 +282,12 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   });
   handle(IPC.codexLoss, () => codexLoss(ctx()));
   handle(IPC.importConflicts, () => listImportConflicts(ctx()));
+  handle(IPC.parityReport, () => parityReport(ctx()));
+  // The item is looked up again in a fresh report; anything not one-sided is refused.
+  handle(IPC.matchParity, (kind: unknown, name: unknown) => {
+    if (!["agent", "skill", "rule", "mcp"].includes(String(kind))) throw new Error("Invalid request.");
+    return matchParity(ctx(), kind as ParityKind, String(name));
+  });
   // The item is looked up again from the disk; anything not listed is refused.
   handle(IPC.resolveImportConflict, (kind: unknown, name: unknown, tool: unknown) => {
     if (!["agent", "skill", "rule", "mcp"].includes(String(kind)) || (tool !== "claude" && tool !== "codex")) throw new Error("Invalid request.");

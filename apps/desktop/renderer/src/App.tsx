@@ -7,6 +7,7 @@ import { ExportDialog } from "./components/ExportDialog";
 import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SupportTable } from "./components/SupportTable";
+import { ParityDialog } from "./components/ParityDialog";
 import { SOURCE_CHANGED } from "./apply-flow";
 import { errorText, makeShortPath } from "./format";
 import { I18nProvider, resolveLanguage, useLang, useT } from "./i18n";
@@ -57,6 +58,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [view, setView] = useState<View>("overview");
   const [showSettings, setShowSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [parity, setParity] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bundleNote, setBundleNote] = useState<string | null>(null);
   const [importing, setImporting] = useState<{ id: string; plan: BundleImportPlan } | null>(null);
@@ -242,7 +244,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {error && <div className="border-b border-red-900 bg-red-950/50 px-4 py-2 text-xs text-red-300">{error}</div>}
 
       {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude") && (
-        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
+        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
       {view === "agents" && <ManagedView key={`agent-${scope}-${project}-${sourceEpoch}`} kind="agent" shortPath={homePath} />}
@@ -329,6 +331,18 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
           }}
         />
       )}
+      {parity && (
+        <ParityDialog
+          scope={scope}
+          onClose={(changed) => {
+            setParity(false);
+            if (changed) {
+              setBundleNote(t("parity.done"));
+              window.dispatchEvent(new Event(SOURCE_CHANGED));
+            }
+          }}
+        />
+      )}
       {importing && (
         <ImportDialog
           id={importing.id}
@@ -361,6 +375,7 @@ function ScopeBar({
   onChange,
   onExport,
   onImport,
+  onParity,
   note,
   onDismissNote,
 }: {
@@ -370,6 +385,7 @@ function ScopeBar({
   onChange(scope: WriteScope): void;
   onExport(): void;
   onImport(): void;
+  onParity(): void;
   /** Result of the last bundle export / import, shown until dismissed. */
   note: string | null;
   onDismissNote(): void;
@@ -401,7 +417,10 @@ function ScopeBar({
           {note}
         </button>
       )}
-      <button className={`btn shrink-0 py-0.5 text-xs ${note ? "" : "ml-auto"}`} onClick={onImport}>
+      <button className={`btn shrink-0 py-0.5 text-xs ${note ? "" : "ml-auto"}`} onClick={onParity}>
+        {t("parity.button")}
+      </button>
+      <button className="btn shrink-0 py-0.5 text-xs" onClick={onImport}>
         {t("bundle.importButton")}
       </button>
       <button className="btn shrink-0 py-0.5 text-xs" onClick={onExport}>

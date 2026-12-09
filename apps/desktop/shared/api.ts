@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ConflictKind, ImportConflict, ItemImportResult, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ConflictKind, ImportConflict, ItemImportResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { ConflictKind, ImportConflict, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -141,6 +141,10 @@ export interface KitroomApi {
   importConflicts(): Promise<ImportConflict[]>;
   /** Uses one tool's version for a listed item (Kitroom's list only). */
   resolveImportConflict(kind: ConflictKind, name: string, tool: ToolId): Promise<void>;
+  /** Claude Code vs Codex in the write scope: counts and one-sided items. */
+  parityReport(): Promise<ParityGroup[]>;
+  /** Adds the missing tool to a one-sided item (Kitroom's list only). */
+  matchParity(kind: ParityKind, name: string): Promise<void>;
 
   /** What the current scope could put into a settings bundle (no values, only which fields become ${VAR}). */
   bundleCandidates(): Promise<BundleCandidate[]>;
@@ -258,6 +262,8 @@ export const IPC = {
   codexLoss: "forge:codex-loss",
   importConflicts: "forge:import-conflicts",
   resolveImportConflict: "forge:resolve-import-conflict",
+  parityReport: "forge:parity-report",
+  matchParity: "forge:match-parity",
   bundleCandidates: "forge:bundle-candidates",
   exportBundle: "forge:export-bundle",
   openBundle: "forge:open-bundle",

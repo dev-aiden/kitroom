@@ -111,6 +111,7 @@ export {
 } from "./write/bundle-import";
 export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/mcp-check";
 export { listImportConflicts, resolveImportConflict, type ConflictKind, type ImportConflict } from "./write/import-conflicts";
+export { matchParity, parityReport, type ParityGroup, type ParityItem, type ParityKind } from "./write/parity";
 export { codexLoss, type LossyField, type LossyItem } from "./write/lossy";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";
