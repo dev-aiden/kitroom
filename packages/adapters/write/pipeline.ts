@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseYaml } from "yaml";
-import { RULESYNC_TARGET, WRITABLE_AGENT_TOOLS } from "@kitroom/model";
+import { RULESYNC_TARGET, WRITABLE_AGENT_TOOLS, type ToolId } from "@kitroom/model";
 import { claudePaths } from "../claude/paths";
 import { codexPaths } from "../codex/paths";
 import { isSensitive } from "../shared/read-utils";
@@ -534,6 +534,25 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       const before = await readOrNull(path);
       if (before === null || sha256(before) !== hash) continue;
       changes.push({ path, action: "delete", before, after: null, beforeHash: hash, unmanagedOverwrite: false, merged: false });
+    }
+
+    // A tool taken out of the rule's targets would keep reading the CLAUDE.md /
+    // AGENTS.md Kitroom wrote: remove it like an item file, unless edited since.
+    // When the rule is no longer managed at all, the files stay.
+    if (rule) {
+      const scope = project ? "project" : "global";
+      const ruleFiles: [ToolId, string][] = [
+        ["claude", claudePaths(ctx)[scope].rulesFile],
+        ["codex", codex.rulesFile],
+      ];
+      for (const [tool, path] of ruleFiles) {
+        const hash = state.managed[path];
+        if (rule.targets.includes(tool) || produced.has(path) || !hash) continue;
+        assertWritable(ctx, path);
+        const before = await readOrNull(path);
+        if (before === null || sha256(before) !== hash) continue;
+        changes.push({ path, action: "delete", before, after: null, beforeHash: hash, unmanagedOverwrite: false, merged: false });
+      }
     }
 
     // Commands moved into skills: delete the original while the skill still exists

@@ -12,7 +12,7 @@ Kitroom never calls an AI API. Each official CLI keeps running on your own subsc
 
 ## Features
 
-- **Write once, apply to every tool** — agents, skills, top-level rules (`CLAUDE.md` / `AGENTS.md`) and MCP servers for Claude Code and Codex CLI, globally or for one project.
+- **Write once, apply to every tool** — agents, skills, top-level rules (`CLAUDE.md` / `AGENTS.md`) and MCP servers for Claude Code and Codex CLI, globally or for one project. Each item picks its own tools.
 - **Claude Code settings, permissions, hooks, output styles and keybindings** — edit the model, output style, default permission mode, environment variables, the status line, your own output style files, keyboard shortcuts, the allow / ask / deny rules and the hooks in `settings.json`, with templates such as "block destructive commands", "protect secret files", "format after edits", "notify when done" and status lines for context and usage limits. Only those parts change; every other setting is kept, and hook commands are written exactly as you typed them.
 - **Move old commands into skills** — Claude Code custom commands and Codex custom prompts, which both tools now replace with skills, become skills in one click. Deleting the original file is optional and undoable.
 - **Catch settings that do nothing** — MCP servers whose command is not installed or whose URL is wrong, and permission rules Claude Code never reaches (an Allow rule already caught by Ask or Deny) are marked as you edit.

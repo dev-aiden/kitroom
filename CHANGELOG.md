@@ -10,6 +10,7 @@
 - Preview: warns when a file would get a token in a well-known format (GitHub, Anthropic, OpenAI, AWS, Slack, Google, GitLab, Stripe, npm, private keys), showing only the kind and the file. Global `settings.json` and `config.toml` are skipped because they hold MCP and env secrets on purpose.
 - Settings bundles: `Export bundle…` saves chosen agents, skills, rules, MCP servers, permissions, hooks, general settings, output styles and keybindings of the current scope in one `.kitroom.json` file. Secret values become `${VAR}` references (listed in the bundle), and items that still contain a token cannot be exported.
 - Settings bundles: `Import bundle…` brings a bundle into the current scope. Each item shows whether it is new, adds to, differs from or matches yours, with a diff; you choose what to import and whether the bundle replaces yours, and type the secret values it left out. Kinds Kitroom does not manage yet are imported from your tools first, so the bundle adds to them. Only Kitroom's lists change; the tools change on the next apply.
+- Rules: unticking a tool in **Apply to** now removes the `CLAUDE.md` / `AGENTS.md` Kitroom wrote for it on the next apply, so that tool stops reading the rules — as agents, skills and MCP servers already did. A file edited since is kept; backup and undo as usual.
 - Preview (project): warns about root `.env` files that `.gitignore` does not ignore, and the project MCP secret warning now also covers secret-looking arguments and URL query values.
 
 ## [0.2.0]

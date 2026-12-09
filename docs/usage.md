@@ -239,7 +239,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 2. Fill in:
    - **Name**: letters, digits, `-`, `_` (e.g. `code-reviewer`). Used as the file name.
    - **Description**: *when* the tool should use this agent.
-   - **Apply to**: Claude Code and/or Codex CLI.
+   - **Apply to**: Claude Code and/or Codex CLI. Skills, rules and MCP servers have the same choice, per item. Untick a tool and the next apply removes what Kitroom wrote for it (kept if you edited the file since; backed up, `Undo` restores it).
    - **Model / Tools**: Claude Code only. Optional.
    - **Instructions**: the agent's system prompt.
 3. `Create agent` → `Preview & apply` → `Apply N change(s)`
@@ -297,7 +297,7 @@ The instructions every tool reads at the start of a session: `CLAUDE.md` for Cla
 
 1. Click `Start with my current rules` the first time to bring in what you have.
    - If the two tools differ, Claude Code's is used and you are told.
-2. Edit, `Save changes`, `Preview & apply`. The **same text** is written to every selected tool.
+2. Edit, `Save changes`, `Preview & apply`. The **same text** is written to every selected tool. Unticking a tool removes the `CLAUDE.md` / `AGENTS.md` Kitroom wrote for it, so that tool stops reading the rules (a file you edited since is kept).
 3. `Add section` appends a common rule (e.g. "Reply in Korean") to the end.
 4. `Stop managing` hands the rules back to you (tool files stay as they are).
 

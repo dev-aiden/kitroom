@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import type { PathContext } from "../types";
-import { readManagedMcp, readManagedRule, saveMcpServer } from "./config-store";
+import { readManagedMcp, readManagedRule, saveManagedRule, saveMcpServer } from "./config-store";
 import { displayChangeSet } from "./display";
 import { importMcp, importRule } from "./import";
 import { nodeWorkerRunner } from "./node-runner";
@@ -134,4 +134,56 @@ test("the home folder and its parents are refused as a project", async () => {
     await assert.rejects(preview({ home, project: bad, env: {} }, runners), /home folder/);
   }
   await assert.rejects(preview({ home, project: join(home, ".kitroom", "x"), env: {} }, runners), /belongs to Kitroom/);
+});
+
+test("taking a tool out of an item's targets removes only that tool's output (#37)", async () => {
+  await saveAgent(ctx, { name: "rev", description: "Reviews", body: "Review.", targets: ["claude", "codex"] });
+  await saveSkill(ctx, { name: "lint", description: "Lints", body: "Lint.", targets: ["claude", "codex"] });
+  await importMcp(ctx); // the user's own servers first, as the app does
+  await saveMcpServer(ctx, { name: "docs", transport: "http", url: "https://docs.example.com/mcp", targets: ["claude", "codex"] });
+  await apply(ctx, await preview(ctx, runners), runners);
+  const mcpJson = () => readFile(join(project, ".mcp.json"), "utf8");
+  const codexToml = () => readFile(join(project, ".codex", "config.toml"), "utf8");
+  assert.match(await mcpJson(), /docs/);
+  assert.match(await codexToml(), /mcp_servers\.docs/);
+
+  await saveAgent(ctx, { name: "rev", description: "Reviews", body: "Review.", targets: ["claude"] }, "rev");
+  await saveSkill(ctx, { name: "lint", description: "Lints", body: "Lint.", targets: ["codex"] }, "lint");
+  await saveMcpServer(ctx, { name: "docs", transport: "http", url: "https://docs.example.com/mcp", targets: ["claude"] }, "docs");
+  const set = await preview(ctx, runners);
+  const rel = (p: string) => relative(project, p).replaceAll("\\", "/");
+  const touched = set.changes.filter((c) => c.action !== "unchanged").map((c) => `${c.action} ${rel(c.path)}`);
+  assert.deepEqual(touched.sort(), [
+    "delete .claude/skills/lint/SKILL.md",
+    "delete .codex/agents/rev.toml",
+    "modify .codex/config.toml",
+  ]);
+  await apply(ctx, set, runners);
+  assert.match(await mcpJson(), /docs/);
+  assert.doesNotMatch(await codexToml(), /mcp_servers\.docs/);
+  assert.match(await codexToml(), /mcp_servers\.db/); // the user's own server stays
+  assert.deepEqual((await filesUnder(join(project, ".claude"))).filter((f) => !f.endsWith(".json")), ["agents/rev.md"]);
+});
+
+test("taking a tool out of the rule's targets removes the rules file Kitroom wrote (#37)", async () => {
+  const rules = { claude: join(home, ".claude", "CLAUDE.md"), codex: join(home, ".codex", "AGENTS.md") };
+  await saveManagedRule(globalCtx, { body: "# Rules\n\nBe brief.\n", targets: ["claude", "codex"] });
+  await apply(globalCtx, await preview(globalCtx, runners), runners);
+  assert.match(await readFile(rules.codex, "utf8"), /Be brief/);
+
+  await saveManagedRule(globalCtx, { body: "# Rules\n\nBe brief.\n", targets: ["claude"] });
+  const set = await preview(globalCtx, runners);
+  assert.deepEqual(set.changes.filter((c) => c.action !== "unchanged").map((c) => [c.action, c.path]), [["delete", rules.codex]]);
+  const m = await apply(globalCtx, set, runners);
+  await assert.rejects(readFile(rules.codex, "utf8"));
+  assert.match(await readFile(rules.claude, "utf8"), /Be brief/);
+  await undo(globalCtx, m.id, runners);
+  assert.match(await readFile(rules.codex, "utf8"), /Be brief/);
+
+  // Edited outside Kitroom since: kept.
+  await saveManagedRule(globalCtx, { body: "# Rules\n\nBe brief.\n", targets: ["claude", "codex"] });
+  await apply(globalCtx, await preview(globalCtx, runners), runners);
+  await writeFile(rules.codex, "# My own Codex notes\n");
+  await saveManagedRule(globalCtx, { body: "# Rules\n\nBe brief.\n", targets: ["claude"] });
+  assert.ok(!(await preview(globalCtx, runners)).changes.some((c) => c.path === rules.codex && c.action === "delete"));
 });
