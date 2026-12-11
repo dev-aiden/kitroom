@@ -38,6 +38,8 @@ export function checkGitSource(input: GitStandardSource): GitStandardSource {
   const scp = /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^/].*/.test(url);
   const local = /^(\/|[A-Za-z]:[\\/])/.test(url);
   if (!https && !ssh && !scp && !local) throw new Error("Use an https://, ssh:// or user@host:path address, or a folder on this computer.");
+  // A host that looks like an option (ssh://-oProxyCommand=…) would reach ssh as one. git refuses it too.
+  if (/^(?:ssh|https):\/\/(?:[^/@]*@)?-/.test(url)) throw new Error("This repository address is not valid.");
   // A password or token in the address would be saved with the standard.
   if (https && https[1]!.includes("@")) throw new Error("Leave the user name and password out of the address; git asks its own credential helper.");
   if (!path || path.startsWith("/") || path.includes("\\") || path.split("/").some((s) => s === "" || s === "." || s === "..")) {

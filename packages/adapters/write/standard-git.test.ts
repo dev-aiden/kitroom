@@ -31,6 +31,8 @@ test("checkGitSource accepts usual addresses and refuses risky ones", () => {
   const bad = (url: string, path = "a.json", ref?: string) => () => checkGitSource({ url, path, ref });
   assert.throws(bad("ext::sh -c touch% /tmp/x"));
   assert.throws(bad("--upload-pack=touch /tmp/x"));
+  assert.throws(bad("ssh://-oProxyCommand=touch%20x/y"));
+  assert.throws(bad("ssh://git@-oProxyCommand=x/y"));
   assert.throws(bad("http://example.com/x.git"));
   assert.throws(bad(["https://user", "pass@example.com/x.git"].join(":")), /password/);
   assert.throws(bad("https://example.com/x.git", "../x.json"));
