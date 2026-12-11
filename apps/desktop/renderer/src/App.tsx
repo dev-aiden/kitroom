@@ -8,6 +8,7 @@ import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SupportTable } from "./components/SupportTable";
 import { ParityDialog } from "./components/ParityDialog";
+import { UsageDialog } from "./components/UsageDialog";
 import { ProfilesDialog } from "./components/ProfilesDialog";
 import { StandardDialog } from "./components/StandardDialog";
 import { SOURCE_CHANGED } from "./apply-flow";
@@ -62,6 +63,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [showSettings, setShowSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [parity, setParity] = useState(false);
+  const [usage, setUsage] = useState(false);
   const [profiles, setProfiles] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bundleNote, setBundleNote] = useState<string | null>(null);
@@ -262,7 +264,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {error && <div className="border-b border-red-900 bg-red-950/50 px-4 py-2 text-xs text-red-300">{error}</div>}
 
       {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude" || view === "codex") && (
-        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} onProfiles={() => setProfiles(true)} onStandard={() => setStandard(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
+        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} onUsage={() => setUsage(true)} onProfiles={() => setProfiles(true)} onStandard={() => setStandard(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
       {view === "agents" && <ManagedView key={`agent-${scope}-${project}-${sourceEpoch}`} kind="agent" shortPath={homePath} />}
@@ -362,6 +364,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
           }}
         />
       )}
+      {usage && <UsageDialog scope={scope} onClose={() => setUsage(false)} />}
       {parity && (
         <ParityDialog
           scope={scope}
@@ -427,6 +430,7 @@ function ScopeBar({
   onExport,
   onImport,
   onParity,
+  onUsage,
   onProfiles,
   onStandard,
   note,
@@ -439,6 +443,7 @@ function ScopeBar({
   onExport(): void;
   onImport(): void;
   onParity(): void;
+  onUsage(): void;
   onProfiles(): void;
   onStandard(): void;
   /** Result of the last bundle export / import, shown until dismissed. */
@@ -480,6 +485,9 @@ function ScopeBar({
       </button>
       <button className="btn shrink-0 py-0.5 text-xs" onClick={onParity}>
         {t("parity.button")}
+      </button>
+      <button className="btn shrink-0 py-0.5 text-xs" onClick={onUsage}>
+        {t("usage.button")}
       </button>
       <button className="btn shrink-0 py-0.5 text-xs" onClick={onImport}>
         {t("bundle.importButton")}

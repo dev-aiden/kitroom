@@ -136,3 +136,4 @@ export { deleteProfile, listProfiles, saveProfile, switchProfile, PREVIOUS_PROFI
 export { codexLoss, type LossyField, type LossyItem } from "./write/lossy";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";
+export { claudeProjectFolder, mcpServerOf, readUsage, type ToolUsage, type UsageEntry, type UsageReport } from "./usage";

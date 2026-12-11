@@ -32,6 +32,8 @@ export function claudePaths(ctx: PathContext) {
       outputStylesDir: join(g, "output-styles"),
       keybindings: join(g, "keybindings.json"),
       installedPlugins: join(g, "plugins", "installed_plugins.json"),
+      /** unverified path: session transcripts (`<project-dir>/<session>.jsonl`); read only for usage counts (#46), never their text. */
+      transcriptsDir: join(g, "projects"),
     },
     project: {
       rulesFile: join(p, "CLAUDE.md"),

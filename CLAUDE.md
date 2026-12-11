@@ -186,6 +186,12 @@
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다
 - 감지된(켜진) 도구 열만 보인다
 
+### 사용량 (`usage.ts`, #46)
+- 사용자가 `세기`를 누를 때만 각 CLI의 세션 기록을 읽는다: Claude `~/.claude/projects/**/*.jsonl`의 `tool_use`(MCP는 `mcp__서버__도구`, 스킬은 `Skill` 입력의 `skill`/`command`), Codex `~/.codex/sessions/**/*.jsonl`의 `mcp_tool_call_end`(없으면 `mcp__` 함수 호출). 경로는 `paths.ts`(unverified path)
+- 이름·횟수·마지막 날짜만 돌려주고 대화 내용·인자는 남기지 않는다. 저장하지 않음. 인증 파일은 읽지 않음
+- 프로젝트 범위: Claude는 경로로 만든 폴더 이름, Codex는 `session_meta`의 `cwd`. 최근 수정 파일부터 5000개까지
+- 형식이 공개되지 않아 읽지 못한 파일은 `unreadable`로 따로 센다(안 씀으로 보지 않음)
+
 ### 네트워크
 - 앱이 스스로 하는 네트워크 요청은 새 버전 확인뿐이다(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
 - 예외: 표준의 git 출처(#28)는 사용자가 버튼을 누를 때만 사용자의 `git`이 그 저장소에 접속한다. 자동 확인·주기적 받아 오기는 하지 않는다

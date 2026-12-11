@@ -51,6 +51,7 @@ import {
   saveProfile,
   switchProfile,
   parityReport,
+  readUsage,
   type ParityKind,
   type ConflictKind,
   resolveImportConflict,
@@ -357,6 +358,10 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.codexLoss, () => codexLoss(ctx()));
   handle(IPC.importConflicts, () => listImportConflicts(ctx()));
   handle(IPC.parityReport, () => parityReport(ctx()));
+  handle(IPC.readUsage, async (days: unknown) => {
+    const d = typeof days === "number" && [7, 30, 90].includes(days) ? days : 30;
+    return readUsage(ctx(), writeScope, d);
+  });
   // Profile ids are checked against a fixed pattern inside the adapter.
   handle(IPC.listProfiles, () => listProfiles(ctx()));
   handle(IPC.saveProfile, (name: unknown, id: unknown) => saveProfile(ctx(), String(name), id === undefined || id === null ? undefined : String(id)));

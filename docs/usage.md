@@ -192,6 +192,15 @@ Profiles stay on this computer under `~/.kitroom` and keep secret values as they
 - An item marked **not in Kitroom yet** is imported first (for MCP, every server is imported so applying does not drop any). Items that cannot be imported say why (for example, no description).
 - Only Kitroom's lists change. `Preview & apply` then writes the files, with backup and undo.
 
+### See which MCP servers and skills are used
+
+`Usage…` on the **Apply to** bar counts how often Claude Code and Codex used each MCP server and skill in the last 7, 30 or 90 days (in **this project** scope, only sessions started in the project). Press `Count`; nothing is read before that.
+
+- Counts come from the tools' own session logs on this computer (Claude Code `~/.claude/projects`, Codex `~/.codex/sessions`). Kitroom keeps only the names, how often and when, and forgets them when you close the window. Conversations, arguments and sign-in files are not read or kept.
+- Kitroom's MCP servers and skills for a tool that it never used in the period are marked **not used in N days**, so you can drop what you do not need.
+- Codex logs do not show skill use, so only its MCP servers are counted.
+- Neither tool documents its log format. After an update some uses may be missed; files Kitroom cannot read are counted as **not readable**, not as unused.
+
 ### Share settings as a bundle
 
 `Export bundle…` at the right of the **Apply to** bar saves chosen items of the current scope (global or this project) in one `.kitroom.json` file, for a teammate or another computer.

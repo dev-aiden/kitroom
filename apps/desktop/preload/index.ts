@@ -48,6 +48,7 @@ const api: KitroomApi = {
   importConflicts: () => ipcRenderer.invoke(IPC.importConflicts),
   resolveImportConflict: (kind, name, tool) => ipcRenderer.invoke(IPC.resolveImportConflict, kind, name, tool),
   parityReport: () => ipcRenderer.invoke(IPC.parityReport),
+  readUsage: (days) => ipcRenderer.invoke(IPC.readUsage, days),
   listProfiles: () => ipcRenderer.invoke(IPC.listProfiles),
   saveProfile: (name, id) => ipcRenderer.invoke(IPC.saveProfile, name, id),
   switchProfile: (id, previousName) => ipcRenderer.invoke(IPC.switchProfile, id, previousName),

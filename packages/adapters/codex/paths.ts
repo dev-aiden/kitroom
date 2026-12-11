@@ -22,6 +22,8 @@ export function codexPaths(ctx: PathContext) {
       config: join(g, "config.toml"),
       hooks: join(g, "hooks.json"),
       execRulesDir: join(g, "rules"),
+      /** unverified path: session logs (`YYYY/MM/DD/rollout-*.jsonl`); read only for usage counts (#46), never their text. */
+      sessionsDir: join(g, "sessions"),
     },
     project: {
       rulesFile: join(p, "AGENTS.md"),
