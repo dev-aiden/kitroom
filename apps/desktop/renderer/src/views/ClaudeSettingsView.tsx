@@ -5,6 +5,7 @@ import {
   CLAUDE_BUILTIN_OUTPUT_STYLES,
   CLAUDE_EFFORT_LEVELS,
   CLAUDE_HOOK_EVENTS,
+  CODEX_HOOK_EVENTS,
   CLAUDE_KEYBINDING_ACTIONS,
   CLAUDE_KEYBINDING_CONTEXTS,
   keystrokeProblem,
@@ -96,7 +97,7 @@ export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; sh
   );
 }
 
-function NotManaged({ text, button, onStart }: { text: string; button: string; onStart(): void }) {
+export function NotManaged({ text, button, onStart }: { text: string; button: string; onStart(): void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
       <p className="text-neutral-400">{text}</p>
@@ -579,19 +580,28 @@ const PLACEHOLDER: Record<PermissionAction, string> = {
 /** Events that take a tool matcher; others run for every occurrence. */
 const TOOL_EVENTS = new Set(["PreToolUse", "PostToolUse", "PermissionRequest", "PostToolUseFailure"]);
 
-function HooksPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolean): void }) {
+/** The hooks API of one tool: Claude Code's settings.json `hooks` or Codex's hooks.json. */
+function hooksApi(tool: "claude" | "codex") {
+  const k = window.kitroom;
+  return tool === "claude"
+    ? { get: k.getHooks, save: k.saveHooks, start: k.importHooks, stop: k.unmanageHooks, events: CLAUDE_HOOK_EVENTS }
+    : { get: k.getCodexHooks, save: k.saveCodexHooks, start: k.importCodexHooks, stop: k.unmanageCodexHooks, events: CODEX_HOOK_EVENTS };
+}
+
+export function HooksPanel({ flow, onDirty, tool = "claude" }: { flow: Flow; onDirty(dirty: boolean): void; tool?: "claude" | "codex" }) {
   const t = useT();
   const lang = useLang();
+  const api = hooksApi(tool);
   const [saved, setSaved] = useState<ManagedHooks | null | undefined>(undefined);
   const [draft, setDraft] = useState<ManagedHooks | null>(null);
   const [picking, setPicking] = useState(false);
-  const [newEvent, setNewEvent] = useState(CLAUDE_HOOK_EVENTS[0]!);
+  const [newEvent, setNewEvent] = useState(api.events[0]!);
 
   const load = useCallback(async () => {
-    const h = await window.kitroom.getHooks();
+    const h = await api.get();
     setSaved(h);
     setDraft(h);
-  }, []);
+  }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
@@ -603,7 +613,7 @@ function HooksPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolean): vo
   async function startManaging() {
     flow.setError(null);
     try {
-      const r = await window.kitroom.importHooks();
+      const r = await api.start();
       await load();
       flow.setNotice({ text: r.hooks ? t("hooks.imported", { n: r.hooks, events: r.events }) : t("hooks.importedEmpty") });
     } catch (e) {
@@ -615,7 +625,7 @@ function HooksPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolean): vo
     if (!draft) return;
     flow.setError(null);
     try {
-      const h = await window.kitroom.saveHooks(draft);
+      const h = await api.save(draft);
       setSaved(h);
       setDraft(h);
       flow.setNotice({ text: t("hooks.saved") });
@@ -625,9 +635,33 @@ function HooksPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolean): vo
   }
 
   async function stop() {
-    if (!confirm(t("hooks.unmanageConfirm"))) return;
-    await window.kitroom.unmanageHooks();
+    if (!confirm(tool === "claude" ? t("hooks.unmanageConfirm") : t("codexHooks.unmanageConfirm"))) return;
+    await api.stop();
     await load();
+  }
+
+  /** Adds Claude Code's command hooks the Codex list does not have yet (saved with Save). */
+  async function copyFromClaude() {
+    if (!draft) return;
+    flow.setError(null);
+    try {
+      const r = await window.kitroom.claudeHooksForCodex();
+      const have = new Set(Object.entries(draft).flatMap(([e, gs]) => gs.flatMap((g) => g.hooks.map((h) => JSON.stringify([e, g.matcher, h.command])))));
+      const next = { ...draft };
+      let added = 0;
+      for (const [event, groups] of Object.entries(r.hooks)) {
+        for (const g of groups) {
+          const hooks = g.hooks.filter((h) => !have.has(JSON.stringify([event, g.matcher, h.command])));
+          if (!hooks.length) continue;
+          next[event] = [...(next[event] ?? []), { matcher: g.matcher, hooks }];
+          added += hooks.length;
+        }
+      }
+      setDraft(next);
+      flow.setNotice({ text: t("codexHooks.copied", { n: added, skipped: r.skipped }) + (r.projectDir ? ` ${t("codexHooks.projectDir", { n: r.projectDir })}` : "") });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
   }
 
   const setGroups = (event: string, groups: ClaudeHookGroup[]) => {
@@ -657,19 +691,25 @@ function HooksPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolean): vo
   }
 
   if (saved === undefined) return null;
-  if (saved === null || !draft) return <NotManaged text={t("hooks.notManaged")} button={t("hooks.import")} onStart={startManaging} />;
+  if (saved === null || !draft) {
+    return tool === "claude" ? (
+      <NotManaged text={t("hooks.notManaged")} button={t("hooks.import")} onStart={startManaging} />
+    ) : (
+      <NotManaged text={t("codexHooks.notManaged")} button={t("codexHooks.import")} onStart={startManaging} />
+    );
+  }
 
   const events = Object.keys(draft);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-      <p className="rounded border border-amber-900 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">{t("hooks.warning")}</p>
+      <p className="rounded border border-amber-900 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">{tool === "claude" ? t("hooks.warning") : t("codexHooks.warning")}</p>
       {events.length === 0 && <p className="text-xs text-neutral-500">{t("hooks.empty")}</p>}
       {events.map((event) => (
         <EventCard key={event} event={event} groups={draft[event]!} onChange={(g) => setGroups(event, g)} />
       ))}
       <div className="flex items-center gap-2">
         <select className="input w-auto font-mono text-xs" value={newEvent} onChange={(e) => setNewEvent(e.target.value)}>
-          {CLAUDE_HOOK_EVENTS.map((e) => (
+          {api.events.map((e) => (
             <option key={e} value={e}>
               {e}
             </option>
@@ -684,9 +724,15 @@ function HooksPanel({ flow, onDirty }: { flow: Flow; onDirty(dirty: boolean): vo
         <button className="btn-primary" onClick={save} disabled={!dirty}>
           {t("agents.save")}
         </button>
-        <button className="btn" onClick={() => setPicking(true)}>
-          {t("permissions.addTemplate")}
-        </button>
+        {tool === "claude" ? (
+          <button className="btn" onClick={() => setPicking(true)}>
+            {t("permissions.addTemplate")}
+          </button>
+        ) : (
+          <button className="btn" onClick={copyFromClaude}>
+            {t("codexHooks.copyFromClaude")}
+          </button>
+        )}
         <button className="btn" onClick={stop}>
           {t("rules.unmanage")}
         </button>

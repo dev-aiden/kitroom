@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -29,6 +29,16 @@ import {
   readCodexGeneral,
   saveCodexGeneral,
   unmanageCodexGeneral,
+  claudeHooksForCodex,
+  importCodexHooks,
+  readCodexHooks,
+  saveCodexHooks,
+  unmanageCodexHooks,
+  readCodexRules,
+  rulesFromClaude,
+  saveCodexRules,
+  startCodexRules,
+  unmanageCodexRules,
   importOutputStyles,
   detectDrift,
   importKeybindings,
@@ -405,6 +415,20 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.saveCodexGeneral, (s: ManagedCodexSettings) => saveCodexGeneral(ctx(), s));
   handle(IPC.importCodexGeneral, () => importCodexGeneral(ctx()));
   handle(IPC.unmanageCodexGeneral, () => unmanageCodexGeneral(ctx()));
+  handle(IPC.getCodexRules, () => readCodexRules(ctx()));
+  handle(IPC.saveCodexRules, (rules: CodexExecRule[]) => saveCodexRules(ctx(), rules));
+  handle(IPC.startCodexRules, () => startCodexRules(ctx()));
+  handle(IPC.unmanageCodexRules, () => unmanageCodexRules(ctx()));
+  handle(IPC.codexRulesFromClaude, async () => {
+    const perms = await readManagedPermissions(ctx());
+    if (!perms) throw new Error("Kitroom does not manage Claude Code permissions yet.");
+    return rulesFromClaude(perms);
+  });
+  handle(IPC.getCodexHooks, () => readCodexHooks(ctx()));
+  handle(IPC.saveCodexHooks, (h: ManagedHooks) => saveCodexHooks(ctx(), h));
+  handle(IPC.importCodexHooks, () => importCodexHooks(ctx()));
+  handle(IPC.unmanageCodexHooks, () => unmanageCodexHooks(ctx()));
+  handle(IPC.claudeHooksForCodex, () => claudeHooksForCodex(ctx()));
   handle(IPC.unmanageClaudeGeneral, () => unmanageGeneral(ctx()));
 
   handle(IPC.getOutputStyles, () => listOutputStyles(ctx()));

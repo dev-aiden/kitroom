@@ -39,6 +39,8 @@ import { codexRulesyncEntry } from "./mcp-env";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { readCodexGeneral, setCodexModel } from "./codex-general";
+import { buildCodexHooksFile, readStoredCodexHooks } from "./codex-hooks";
+import { newAllowRules, parseKitroomRules, readCodexRules, renderCodexRules } from "./codex-rules";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
 import { maskClaudeDef, maskerFor } from "./display";
@@ -154,6 +156,18 @@ export type Warning =
       kind: "hook-commands";
       commands: { event: string; command: string }[];
       /** Written into the project's shared .claude/settings.json (teammates run them too). */
+      project: boolean;
+    }
+  | {
+      /** Hook commands Codex will run on its own (after the user trusts them in /hooks) that are new or changed. */
+      kind: "codex-hook-commands";
+      commands: { event: string; command: string }[];
+      project: boolean;
+    }
+  | {
+      /** Commands new Codex allow rules let run without asking. */
+      kind: "codex-allow-rules";
+      commands: string[];
       project: boolean;
     }
   | {
@@ -280,11 +294,11 @@ export function writableFiles(ctx: PathContext): string[] {
   if (isProject(ctx)) {
     const claude = claudePaths(ctx).project;
     const codex = codexPaths(ctx).project;
-    return [claude.rulesFile, codex.rulesFile, codex.config, claude.mcpJson, claude.settings];
+    return [claude.rulesFile, codex.rulesFile, codex.config, claude.mcpJson, claude.settings, codex.hooks, codex.kitroomRules];
   }
   const claude = claudePaths(ctx).global;
   const codex = codexPaths(ctx).global;
-  return [claude.rulesFile, codex.rulesFile, codex.config, claude.settings, claude.keybindings];
+  return [claude.rulesFile, codex.rulesFile, codex.config, claude.settings, claude.keybindings, codex.hooks, codex.kitroomRules];
 }
 
 /** Shared files rulesync merges MCP into: the real file is staged first so other keys survive. */
@@ -346,7 +360,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral, codexHooks, codexRules] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
@@ -357,6 +371,8 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     readStoredOutputStyles(ctx),
     readStoredKeybindings(ctx),
     readCodexGeneral(ctx),
+    readStoredCodexHooks(ctx),
+    readCodexRules(ctx),
   ]);
 
   const features: string[] = [];
@@ -541,6 +557,58 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       }
     }
 
+    // Codex hooks.json: only `hooks` changes (codex-hooks.ts).
+    let newCodexHookCommands: { event: string; command: string }[] = [];
+    if (codexHooks) {
+      const path = codex.hooks;
+      assertWritable(ctx, path);
+      const before = await readOrNull(path);
+      let after: string | null;
+      try {
+        after = buildCodexHooksFile(before, codexHooks);
+      } catch (e) {
+        throw new Error(`Could not read ${path}: ${(e as Error).message}`);
+      }
+      if (after !== null) {
+        produced.add(path);
+        newCodexHookCommands = changedHookCommands(before === null ? {} : (JSON.parse(before) as { hooks?: unknown }).hooks, codexHooks);
+        changes.push({
+          path,
+          action: before === null ? "create" : before === after ? "unchanged" : "modify",
+          before,
+          after,
+          beforeHash: before === null ? null : sha256(before),
+          unmanagedOverwrite: false,
+          merged: true,
+        });
+      }
+    }
+
+    // Codex exec policy rules: one file Kitroom owns (codex-rules.ts). With no
+    // rules left, the file Kitroom wrote is removed unless edited since.
+    let newCodexAllow: string[] = [];
+    if (codexRules) {
+      const path = codex.kitroomRules;
+      assertWritable(ctx, path);
+      const before = await readOrNull(path);
+      const after = renderCodexRules(codexRules);
+      if (after !== null) {
+        produced.add(path);
+        newCodexAllow = newAllowRules(state.managed[path] && before !== null && sha256(before) === state.managed[path] ? parseKitroomRules(before) : [], codexRules);
+        changes.push({
+          path,
+          action: before === null ? "create" : before === after ? "unchanged" : "modify",
+          before,
+          after,
+          beforeHash: before === null ? null : sha256(before),
+          unmanagedOverwrite: before !== null && before !== after && state.managed[path] !== sha256(before),
+          merged: false,
+        });
+      } else if (before !== null && state.managed[path] === sha256(before)) {
+        changes.push({ path, action: "delete", before, after: null, beforeHash: state.managed[path]!, unmanagedOverwrite: false, merged: false });
+      }
+    }
+
     // Claude Code settings.json: only the permission lists and `hooks` change;
     // everything else stays as the user wrote it (see claude-settings.ts).
     let newHookCommands: { event: string; command: string }[] = [];
@@ -684,6 +752,8 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     if (movedPaths.length) warnings.push({ kind: "moved-commands", paths: movedPaths.sort() });
     if (removedRules.length) warnings.push({ kind: "removed-permissions", entries: removedRules });
     if (newHookCommands.length) warnings.push({ kind: "hook-commands", commands: newHookCommands, project });
+    if (newCodexHookCommands.length) warnings.push({ kind: "codex-hook-commands", commands: newCodexHookCommands, project });
+    if (newCodexAllow.length) warnings.push({ kind: "codex-allow-rules", commands: newCodexAllow, project });
     if (settingsChanged && general?.defaultMode && ["bypassPermissions", "dontAsk"].includes(general.defaultMode)) {
       warnings.push({ kind: "permission-mode", mode: general.defaultMode });
     }

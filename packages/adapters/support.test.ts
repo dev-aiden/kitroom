@@ -29,7 +29,11 @@ test("support table matches what Kitroom writes", () => {
     for (const kind of ["rules", "agents", "skills", "mcp"] as const) {
       assert.equal(SUPPORT[kind][tool].kitroom === "write", WRITABLE_AGENT_TOOLS.includes(tool), `${tool} ${kind}`);
     }
-    for (const kind of ["hooks", "permissions", "outputStyles", "keybindings"] as const) {
+    for (const kind of ["hooks", "permissions"] as const) {
+      // Codex: hooks.json (codex-hooks.ts) and command rules in kitroom.rules (codex-rules.ts).
+      assert.equal(SUPPORT[kind][tool].kitroom === "write", tool === "claude" || tool === "codex", `${tool} ${kind}`);
+    }
+    for (const kind of ["outputStyles", "keybindings"] as const) {
       assert.equal(SUPPORT[kind][tool].kitroom === "write", tool === "claude", `${tool} ${kind}`);
     }
   }

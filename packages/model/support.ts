@@ -65,13 +65,13 @@ export const SUPPORT: Record<SupportFeature, Record<ToolId, SupportCell>> = {
   },
   hooks: {
     claude: { level: "yes", kitroom: "write" },
-    codex: { level: "yes", kitroom: "read" },
+    codex: { level: "yes", kitroom: "write", note: "codexHooks" },
     copilot: { level: "yes", kitroom: "read" },
     antigravity: { level: "yes", kitroom: "read" },
   },
   permissions: {
     claude: { level: "yes", kitroom: "write" },
-    codex: { level: "partial", kitroom: null, note: "codexSandbox" },
+    codex: { level: "partial", kitroom: "write", note: "codexSandbox" },
     copilot: { level: "unknown", kitroom: null },
     antigravity: { level: "unknown", kitroom: null },
   },

@@ -125,7 +125,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
 | **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files and keybindings. Shown when Claude Code is detected. |
-| **Codex settings** | Codex `config.toml`: the default model. Shown when Codex is detected. |
+| **Codex settings** | Codex's default model (`config.toml`), command rules and hooks. Shown when Codex is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -477,7 +477,7 @@ Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: C
 - Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
 - Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
 
-### 6-8. Codex settings (default model)
+### 6-8. Codex settings (default model, command rules, hooks)
 
 Shown when Codex is detected. Kitroom manages one value in Codex's `config.toml` (`~/.codex/config.toml`, or `.codex/config.toml` in a project, which Codex reads only in trusted projects): the top-level `model`.
 
@@ -487,6 +487,25 @@ Shown when Codex is detected. Kitroom manages one value in Codex's `config.toml`
 - Only the one `model = …` line changes. Profiles (`[profiles.*]`, which have their own `model`), approval and sandbox settings, MCP servers you wrote, comments and formatting stay as they are. If the file is not valid TOML, or Kitroom cannot change the line without touching anything else, it refuses and asks you to change it by hand.
 - An agent's own Codex model (agent editor → Codex model) still wins for that agent.
 - If the model is changed outside Kitroom, the file is listed in the "changed outside Kitroom" banner. Changes to keys Kitroom does not manage are not reported.
+
+**Command rules.** Codex decides which commands may run outside its sandbox with rules files (`prefix_rule`). Kitroom writes one file of its own, `~/.codex/rules/kitroom.rules` (or `.codex/rules/kitroom.rules` in a project, read only in trusted projects). Your other rules files, such as `default.rules` where Codex saves "always allow" answers, and the sandbox and approval settings in `config.toml` are not changed.
+
+1. Open **Command rules** and choose `Start an empty list`.
+2. `Add rule`: type the command's first words (`git push`) and pick `Allow` (runs without asking), `Ask first` or `Block`. A reason is optional; Codex shows it when it asks or blocks.
+3. Or `Add from Claude Code permissions`: Claude Code's `Bash(git push:*)` and `Bash(git push *)` rules are added (allow → Allow, ask → Ask first, deny → Block). An exact command such as `Bash(npm test)` is left out, because a Codex rule always matches a prefix and would allow more.
+4. `Save changes`, `Preview & apply`, then restart Codex. New allow rules are listed in the preview.
+
+- A rule matches commands that start with exactly those words: `git push` matches `git push origin main`, not `git -C dir push`. When several rules match, the most restrictive one wins. Codex marks rules as experimental.
+- Emptying the list removes `kitroom.rules` on the next apply. `Stop managing` leaves it.
+
+**Hooks.** Codex's `hooks.json` (`~/.codex/hooks.json`, or `.codex/hooks.json` in a project) has the same shape as Claude Code's hooks, so the editor is the same as in Claude settings (section 6-7).
+
+1. Open **Hooks** and choose `Start with my current Codex hooks`.
+2. Add hooks, or `Add from Claude Code hooks` to copy Claude Code's command hooks for events Codex has. Copied commands that use `$CLAUDE_PROJECT_DIR` are pointed out: Codex runs hooks in the session's folder and does not set it.
+3. `Save changes`, `Preview & apply`. New or changed commands are listed in the preview.
+4. In Codex, run `/hooks` and trust the new hooks. Codex skips a new or changed hook until you do.
+
+- Only `hooks` in the file changes; other keys such as `description` stay. Other handler types (`mcp_tool`) and fields (`statusMessage`, `commandWindows`, `async`) are kept but not edited. Hooks in a `[hooks]` table of `config.toml` are not read or changed.
 
 ### 6-9. Terminal
 

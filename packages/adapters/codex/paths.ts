@@ -22,6 +22,8 @@ export function codexPaths(ctx: PathContext) {
       config: join(g, "config.toml"),
       hooks: join(g, "hooks.json"),
       execRulesDir: join(g, "rules"),
+      /** The one exec policy rules file Kitroom writes (#49); other .rules files (default.rules, where Codex saves "always allow") are never touched. */
+      kitroomRules: join(g, "rules", "kitroom.rules"),
       /** unverified path: session logs (`YYYY/MM/DD/rollout-*.jsonl`); read only for usage counts (#46), never their text. */
       sessionsDir: join(g, "sessions"),
     },
@@ -33,6 +35,9 @@ export function codexPaths(ctx: PathContext) {
       skillsDir: join(p, ".agents", "skills"),
       config: join(p, ".codex", "config.toml"),
       hooks: join(p, ".codex", "hooks.json"),
+      /** Project exec policy rules (read by Codex only in trusted projects). */
+      execRulesDir: join(p, ".codex", "rules"),
+      kitroomRules: join(p, ".codex", "rules", "kitroom.rules"),
     },
   };
 }
@@ -57,6 +62,7 @@ function candidates(ctx: PathContext): Candidate[] {
     { kind: "skills", scope: "project", path: p.skillsDir, type: "dir", format: "markdown", count: "skill", note: "shared .agents tree" },
     { kind: "mcp", scope: "project", path: p.config, type: "file", format: "toml", extract: { type: "mcp-toml" } },
     { kind: "hooks", scope: "project", path: p.hooks, type: "file", format: "json", extract: { type: "top-keys" } },
+    { kind: "settings", scope: "project", path: p.execRulesDir, type: "dir", format: "mixed", count: "entries", note: "exec policy rules" },
   ];
   return list.map((c) => ({ tool: "codex", ...c }));
 }

@@ -83,6 +83,8 @@ export {
 export { importHooks, readManagedHooks, saveManagedHooks, unmanageHooks } from "./write/claude-hooks";
 export { importGeneral, readManagedGeneral, saveManagedGeneral, unmanageGeneral } from "./write/claude-general";
 export { importCodexGeneral, readCodexGeneral, saveCodexGeneral, unmanageCodexGeneral } from "./write/codex-general";
+export { claudeHooksForCodex, importCodexHooks, readCodexHooks, saveCodexHooks, unmanageCodexHooks } from "./write/codex-hooks";
+export { readCodexRules, rulesFromClaude, saveCodexRules, startCodexRules, unmanageCodexRules } from "./write/codex-rules";
 export {
   deleteOutputStyle,
   importOutputStyles,

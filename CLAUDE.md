@@ -45,8 +45,8 @@
 | 에이전트 | `~/.claude/agents/*.md`, `~/.codex/agents/*.toml` | `.claude/agents`, `.codex/agents` |
 | 스킬 | `~/.claude/skills/<이름>/`, `~/.agents/skills/<이름>/` | `.claude/skills`, `.agents/skills` |
 | 규칙 | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` | `CLAUDE.md`, `AGENTS.md` |
-| 권한 | `~/.claude/settings.json` (Claude Code만, Codex는 #49) | `.claude/settings.json` |
-| hooks | `~/.claude/settings.json`의 `hooks` (Claude Code만, Codex는 #50) | `.claude/settings.json` |
+| 권한 | `~/.claude/settings.json`, Codex는 명령 규칙만 `~/.codex/rules/kitroom.rules` (#49) | `.claude/settings.json`, `.codex/rules/kitroom.rules` |
+| hooks | `~/.claude/settings.json`의 `hooks`, `~/.codex/hooks.json`의 `hooks` (#50) | `.claude/settings.json`, `.codex/hooks.json` |
 | 출력 스타일 | `~/.claude/output-styles/*.md` | `.claude/output-styles/*.md` |
 | 단축키 | `~/.claude/keybindings.json` (Claude Code만) | 없음 (Claude Code가 전역만 읽음) |
 | 일반 설정 | `~/.claude/settings.json`의 model·effortLevel·outputStyle·env·statusLine·permissions.defaultMode·additionalDirectories | `.claude/settings.json` |
@@ -108,7 +108,7 @@
 
 ### Claude Code 권한 (`write/permissions.ts`)
 - 원본 `source/permissions.jsonc`(rulesync 형식: 분류 → 패턴 → allow/ask/deny). 화면은 settings.json 모양(`Bash(git push:*)`)으로 주고받는다
-- rulesync `permissions`는 Claude Code 대상으로만 따로 실행(워커 `runs`). Codex 변환은 샌드박스 프로필(`default_permissions`)을 바꾸므로 실제 설치로 확인 전까지 쓰지 않음 (#49)
+- rulesync `permissions`는 Claude Code 대상으로만 따로 실행(워커 `runs`). rulesync의 Codex 변환은 샌드박스 프로필(`default_permissions`)·승인 정책을 바꾸므로 쓰지 않는다 (#49, 아래 Codex 명령 규칙)
 - 실제 settings.json을 스테이징에 복사하고, rulesync 결과에서 allow/ask/deny 목록만 꺼내 원래 파일에 넣는다(`patchClaudeSettings`). rulesync가 더하는 `$schema`·정렬·모양 변경은 반영하지 않으며, 순서만 다르면 원래 파일 유지
 - 관리하는 도구(분류)의 규칙은 통째로 바뀌므로, Kitroom 목록에 없는 규칙이 지워지면 `removed-permissions` 경고. 가져오기는 rulesync가 다른 모양으로 쓰는 규칙(`Bash(*)`, `Write(…)`)·여러 목록 규칙과 그 도구의 규칙 전체를 남겨 둔다
 - 미리보기에서 settings.json의 `env` 값과 비밀값 같은 키는 가린다(`maskClaudeSettings`). `settings.local.json`·managed settings는 쓰지 않음
@@ -125,6 +125,18 @@
 - 원본 `source/claude-hooks.json`(0600)에 Claude `hooks` 객체를 그대로 저장. 가져온 직후 적용은 "이미 최신"
 - 화면은 command hook의 matcher·명령·timeout만 편집. 다른 종류(prompt/agent/http)와 추가 필드는 `ref`로 저장본에서 가져와 보존하고, 렌더러에는 가려서 보낸다(env·headers·url·비밀값 키)
 - 미리보기 경고 `hook-commands`: 새로 생기거나 바뀐 명령, 프로젝트면 팀원도 실행한다는 안내
+
+### Codex 명령 규칙 (`write/codex-rules.ts`, #49) — rulesync를 쓰지 않음
+- Kitroom 전용 파일 `rules/kitroom.rules` 하나만 `prefix_rule(pattern, decision, justification)`(Starlark, 문자열은 JSON 이스케이프)로 쓴다. `default.rules`(Codex가 "항상 허용"을 저장)·다른 규칙 파일·`config.toml`의 샌드박스·승인 설정은 읽지도 바꾸지도 않는다
+- 원본 `source/codex-rules.json`. 빈 목록이면 파일을 만들지 않고, Kitroom이 쓴 그대로일 때만 `delete`(관리 중단 때는 남김). drift "이 내용 유지"는 지원하지 않음
+- Claude 권한에서 가져오기는 `Bash(cmd:*)`/`Bash(cmd *)`만. Codex 규칙은 항상 정확한 접두사라 명령 전체·와일드카드 규칙은 넓어지므로 넣지 않는다
+- 미리보기 경고 `codex-allow-rules`: 새 allow 규칙(이전에 Kitroom이 쓴 파일과 비교, 아니면 전부)
+
+### Codex hooks (`write/codex-hooks.ts`, #50) — rulesync를 쓰지 않음
+- Codex `hooks.json`은 Claude `hooks`와 같은 모양이라 `claude-hooks.ts`의 `asRawHooks`·`toView`·`fromView`를 그대로 쓴다. 원본 `source/codex-hooks.json`(0600), 시작할 때 지금 파일의 `hooks`를 가져온다
+- 파일의 `hooks`만 바꾸고 다른 키 유지, 뜻이 같으면 글자 유지. `config.toml`의 `[hooks]` 표는 건드리지 않음. 미리보기 경고 `codex-hook-commands`
+- Codex는 새·바뀐 hook을 `/hooks`에서 신뢰해야 실행한다. Kitroom은 이를 우회하지 않는다(`--dangerously-bypass-hook-trust` 등 안내 안 함)
+- "Claude Code hooks에서 추가"는 저장하지 않고 렌더러 편집본에 더한다. Codex 이벤트 목록은 `CODEX_HOOK_EVENTS`(공식 문서 2026-12)
 
 ### Claude Code 일반 설정 (`write/claude-general.ts`)
 - 관리 키는 `model`, `effortLevel`, `outputStyle`, `env`, `statusLine`, `permissions.defaultMode`, `permissions.additionalDirectories`만 (#22, #23). 다른 명령 실행 키(apiKeyHelper, awsAuthRefresh, otelHeadersHelper…)·managed 전용 키·나머지는 건드리지 않는다

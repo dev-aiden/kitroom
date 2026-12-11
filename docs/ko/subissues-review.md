@@ -3,7 +3,7 @@
 작성일: 2026-12-11 · 대상: rulesync 43.11.0, Kitroom `claude/kitroom-4-subissues` 브랜치
 
 #4의 하위 이슈 중 이번에 구현하지 않은 것들의 검토 결과와, 진행하려면 필요한 것을 적어 둔다.
-구현한 것: #30 표준 따르기, #31 표준과 다른 점, #28 표준을 git에서 받아 오기.
+구현한 것: #30 표준 따르기, #31 표준과 다른 점, #28 표준을 git에서 받아 오기, #32 표준에 제안하기, #46 사용량, #49 Codex 명령 규칙, #50 Codex hooks.
 
 ## #29 git으로 내 기기 간 설정 동기화 — 지금 기능으로 가능, 자동 push는 보류
 
@@ -19,34 +19,33 @@
 - 두 기기에서 같은 항목을 고쳤을 때(양쪽 다 변경) 어느 쪽을 남길지. 지금 표준 규칙은 "받는 쪽 우선"
 - 비밀값 검사(`findTokens`)는 내보내기에 이미 있다. push도 같은 검사를 거쳐야 한다
 
-## #49 Codex 권한 — 보류 (실제 Codex로 확인 필요)
+## #49 Codex 권한 — 구현함 (명령 규칙만, 별도 파일)
 
-rulesync 43.11.0을 임시 폴더에서 돌려 본 결과 (`generate --targets codexcli --features permissions`, 프로젝트 범위):
+rulesync 43.11.0의 Codex 권한 출력(`generate --targets codexcli --features permissions`)은 쓰지 않는다. 임시 폴더에서 돌려 본 결과:
 
-- `.codex/config.toml`
-  - `default_permissions`를 사용자 값(예: `"mine"`)에서 `"rulesync"`로 **바꾼다**. 사용자 프로필 `[permissions.mine]`은 남지만 더 이상 쓰이지 않는다
-  - `approval_policy = "on-request"`, `approvals_reviewer = "auto_review"`를 **새로 넣는다** (규칙에 없던 승인 동작 변경)
-  - `[permissions.rulesync]`(`extends = ":workspace"`)와 `filesystem` 표: read 규칙(`.env` deny)이 `":workspace_roots"` 아래로 가고, 요청하지 않은 `".git/**" = "write"`, `":minimal" = "read"`, `glob_scan_max_depth = 8`이 들어간다
-- `.codex/rules/rulesync.rules`: bash 규칙이 `prefix_rule(pattern=[…], decision=…)`로. `ask` → `prompt`, `deny` → `forbidden`
-  - `npm test`(정확히 그 명령)가 접두사 규칙이 되어 `npm test --anything`까지 허용된다 — Claude Code보다 넓어짐
-  - `rm -rf *`는 `["rm", "-rf"]` 접두사가 된다
+- `.codex/config.toml`의 `default_permissions`를 사용자 값에서 `"rulesync"`로 바꾸고, 규칙에 없던 `approval_policy = "on-request"`·`approvals_reviewer = "auto_review"`를 넣고, 요청하지 않은 `".git/**" = "write"` 등이 든 `[permissions.rulesync]` 프로필을 만든다
+- `npm test`(정확히 그 명령)가 접두사 규칙이 되어 `npm test --anything`까지 허용된다
 
-진행하려면:
-- 실제 Codex에서 `default_permissions`·`approval_policy`·`approvals_reviewer`의 의미와 기본값 확인. 사용자가 이미 값을 정했으면 덮어쓰지 않고 경고만 하는 쪽이 원칙(사용자 설정 보존)에 맞다
-- rulesync 출력을 그대로 쓰지 말고, Claude 권한처럼 필요한 부분(`rules` 파일, 프로필 표)만 골라 넣는 패치 방식 필요
-- 넓어지는 규칙(정확한 명령 → 접두사)은 `codex-lossy` 경고에 추가
+구현(`write/codex-rules.ts`): Codex 공식 문서(규칙, 2026-12)의 `prefix_rule` 형식으로 Kitroom 전용 파일 하나만 쓴다.
+- 위치: `~/.codex/rules/kitroom.rules`, 프로젝트 `.codex/rules/kitroom.rules`(Codex는 신뢰한 프로젝트에서만 읽음). Codex가 "항상 허용"을 저장하는 `default.rules`와 `config.toml`의 샌드박스·승인 설정은 건드리지 않는다
+- 원본 `source/codex-rules.json` (`pattern`·`decision`·`justification`). 목록을 비우면 Kitroom이 쓴 그대로일 때만 파일 삭제, 관리 중단 때는 남김
+- `Claude Code 권한에서 추가`: `Bash(cmd:*)`·`Bash(cmd *)`만 바꾼다(allow → allow, ask → prompt, deny → forbidden). 명령 전체(`Bash(npm test)`)·와일드카드가 든 규칙은 넓어지므로 넣지 않고 알린다
+- 미리보기 경고 `codex-allow-rules`: 새 허용 규칙(샌드박스 밖에서 묻지 않고 실행)
 
-## #50 Codex hooks — 보류 (실제 Codex로 확인 필요)
+아직 확인하지 않은 것: 실제 Codex로 읽어 보지 않았다(공식 문서의 형식과 `codex execpolicy check`로 확인 가능). Codex는 규칙 기능을 실험 기능으로 표시한다.
 
-같은 방법으로 돌려 본 결과 (`--features hooks`, 프로젝트 범위):
+## #50 Codex hooks — 구현함 (`hooks.json`, rulesync 없이)
 
-- `.codex/hooks.json`이 Claude와 같은 모양(`PreToolUse`/`SessionStart`, `matcher`, `hooks: [{type: "command", command, timeout}]`)으로 생긴다
-- 이 경우 명령은 쓴 그대로(`./scripts/check.sh`) 들어갔다. #19에서 본 `"$CLAUDE_PROJECT_DIR"` 바꾸기는 Claude Code 출력에서 일어난 것으로, Codex 출력에서는 보지 못했다
+Codex 공식 문서(hooks, 2026-12): `~/.codex/hooks.json`·프로젝트 `.codex/hooks.json`, Claude Code와 같은 모양(이벤트 → matcher 묶음 → `{type: "command", command, timeout}`), 셸 도구 이름도 `Bash`. 기본으로 켜져 있고, 새로 생기거나 바뀐 hook은 `/hooks`에서 신뢰하기 전까지 건너뛴다. hook은 세션 폴더에서 실행되고 `CLAUDE_PROJECT_DIR`는 없다.
 
-진행하려면:
-- Codex가 실제로 읽는 이벤트 이름 목록과 Claude 이벤트의 대응(없는 이벤트는 경고)
-- 전역 `~/.codex/hooks.json`에 사용자가 만든 hook이 있을 때 rulesync가 지우는지 확인. 지운다면 Claude hooks처럼 rulesync 없이 직접 쓰기
-- Codex hook의 작업 폴더·환경 변수(Claude의 `CLAUDE_PROJECT_DIR`에 해당하는 것)
+구현(`write/codex-hooks.ts`): Claude Code hooks처럼 rulesync 없이 쓴 그대로 저장·적용한다.
+- 원본 `source/codex-hooks.json`(0600). 시작할 때 지금 `hooks.json`의 `hooks`를 가져오므로 사용자 hook이 지워지지 않는다. 파일의 다른 키(`description`)는 유지
+- 편집 화면은 Claude hooks와 같은 것(command의 matcher·명령·timeout). `mcp_tool` 등 다른 종류와 `statusMessage`·`commandWindows` 같은 필드는 보존
+- `Claude Code hooks에서 추가`: Codex에도 있는 이벤트의 command hook만 가져온다(저장 전까지 반영 안 됨). `$CLAUDE_PROJECT_DIR`를 쓰는 명령은 알린다
+- 미리보기 경고 `codex-hook-commands`, Kitroom 밖에서 바뀌면 "이 내용 유지"로 다시 가져오기
+- `config.toml`의 `[hooks]` 표는 읽지도 쓰지도 않는다
+
+아직 확인하지 않은 것: 실제 Codex로 읽어 보지 않았다. 신뢰 정보를 Codex가 어디에 저장하는지 문서에 없어, 그 저장이 `hooks.json`을 바꾸면 "Kitroom 밖에서 바뀐 파일"로 보일 수 있다.
 
 ## #32 새 MCP·스킬 도입 승인 흐름 — 구현함 (`표준에 제안하기`)
 

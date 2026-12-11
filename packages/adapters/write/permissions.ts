@@ -9,7 +9,8 @@
 // every other entry and every other key of settings.json.
 //
 // Claude Code only for now: rulesync's Codex conversion changes Codex's sandbox
-// profile, which needs checking against a real install first (issue #49).
+// profile, which needs checking against a real install first (issue #49);
+// Codex command rules are written separately to kitroom.rules (codex-rules.ts).
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PERMISSION_ACTIONS, type ManagedPermissions, type PermissionAction } from "@kitroom/model";
