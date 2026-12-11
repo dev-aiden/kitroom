@@ -142,6 +142,8 @@
 - 미리보기 `hardcoded-tokens` (`write/secret-lint.ts`, #44): 접두사가 정해진 토큰 형식(GitHub·Anthropic·OpenAI·AWS·Slack·Google·GitLab·Stripe·npm·개인 키)이 새로 들어가는 파일. 종류와 경로만 알리고 값은 경고에 넣지 않는다. 이미 파일에 있던 토큰은 알리지 않음. 전역의 settings.json·config.toml은 MCP·env 비밀값을 일부러 두는 곳이라 제외, 프로젝트는 모든 파일
 - 미리보기 `env-not-ignored`: git 프로젝트 루트의 `.env`·`.env.*`(예시 파일 제외)가 루트 `.gitignore`·`.git/info/exclude`에 걸리지 않으면 경고. 하위 폴더 .gitignore·전역 excludesFile은 보지 않으며 git을 실행하지 않는다
 - 테스트에서 토큰 모양 문자열은 실행 중에 만든다(저장소에 토큰처럼 보이는 글자를 두지 않음)
+- 한 곳에서 참조 (`write/mcp-env.ts`, #40): 값 자리의 `${VAR}`·`Bearer ${VAR}`는 비밀값이 아니므로 가리지 않는다(`isEnvRef`, 화면·미리보기). Claude Code는 `${VAR}`를 스스로 푼다(공식 문서: command·args·env·url·headers, `claude mcp list`가 user 범위 참조도 이름으로 보여 줌). Codex는 풀지 않으므로 Codex 쪽만 바꾼다: stdio의 `NAME=${NAME}` env → `env_vars`(같은 이름만 가능), 헤더는 rulesync가 `bearer_token_env_var`·`env_http_headers`로. 이를 위해 Codex에 다르게 쓸 서버가 있으면 MCP를 Claude용(원본)과 Codex용(스테이징의 `codex-mcp/mcp.jsonc`) rulesync 실행으로 나눈다(워커의 run별 `inputRoot`). 다른 이름·섞인 값·인자·URL의 `${VAR}`는 `codex-lossy`
+- 값 보관: `~/.kitroom/secrets.env`(전역 하나, 0600, `export NAME='값'`). "비밀값 한 곳으로 옮기기"가 서버 하나의 env·헤더 값을 옮기고 참조로 바꾼다(env는 키 이름 그대로 — Codex `env_vars` 때문, Authorization은 `Bearer ${서버_TOKEN}`, 그 밖의 헤더는 값 전체). 같은 이름·같은 값이면 재사용, 다른 값이면 서버 이름을 앞에 붙임. 인자·URL은 Codex가 못 읽으므로 옮기지 않음. 셸 설정 파일은 건드리지 않고 불러오는 줄만 보여 준다. 실행 창은 이 값을 CLI 환경에 넣는다. Windows는 아직 거부(셸 파일을 불러올 방법이 없음). 렌더러에는 변수·필드 이름만 간다
 
 ### 프로젝트 단위 쓰기
 - 원본은 `~/.kitroom/projects/<이름-해시>/`(내 컴퓨터에만), 결과 파일만 프로젝트 안에 생긴다

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- MCP secrets in one place: `${VAR}` references are shown as written, and Codex gets them in the shape it reads from the environment (`NAME=${NAME}` env → `env_vars`, alongside the existing `bearer_token_env_var` / `env_http_headers` for headers). `Move secrets to one place` moves a server's env and header values to `~/.kitroom/secrets.env` (user-only) and writes references instead; load that file from your shell profile. Kitroom's terminal passes the values to the CLIs it starts. Codex notes now also cover env references under another name, and `${VAR}` in arguments or the URL (#40).
 - **Profiles…** on the Apply to bar: save Kitroom's lists of the current scope under a name (Work, Side project, …) and switch in one step. The lists before a switch are kept as "Before switching". Tools change on the next apply: items the profile does not have are removed then, with preview and undo. Profiles stay on this computer with secrets as they are, in user-only files.
 
 ## [0.4.0]

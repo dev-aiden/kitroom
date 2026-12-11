@@ -61,6 +61,11 @@ export async function spawnSession(
   const { file, args } = await commandFor(target);
   const dir = cwd && existsSync(cwd) ? cwd : homedir();
   const env = await cliEnv();
+  // MCP secrets kept in ~/.kitroom/secrets.env (#40): the CLIs read ${VAR} references
+  // from their environment, and an app started from the desktop never ran the shell profile.
+  const { readSecretsEnv } = await import("@kitroom/adapters");
+  const secrets = await readSecretsEnv({ home: homedir(), project: "", env: process.env }).catch(() => null);
+  for (const [k, v] of secrets?.values ?? []) env[k] = v;
   env.TERM = "xterm-256color";
   env.COLORTERM = "truecolor";
   delete env.ELECTRON_RUN_AS_NODE;

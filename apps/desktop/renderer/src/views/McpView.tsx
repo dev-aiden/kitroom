@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { WRITABLE_AGENT_TOOLS, type ManagedMcpServer, type McpTransport, type ToolId } from "@kitroom/model";
+import { MASK, WRITABLE_AGENT_TOOLS, type ManagedMcpServer, type McpTransport, type ToolId } from "@kitroom/model";
 import type { McpProblemKind } from "../../../shared/api";
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
@@ -152,6 +152,32 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
     setSaved(EMPTY);
   }
 
+  /** Moves the saved server's hidden env / header values to ~/.kitroom/secrets.env (#40). */
+  async function moveSecrets() {
+    if (!editing) return;
+    if (navigator.platform.toLowerCase().startsWith("win")) return flow.setNotice({ text: t("mcp.secretsMoveWindows") });
+    if (!confirm(t("mcp.secretsMoveConfirm", { name: editing }))) return;
+    flow.setError(null);
+    try {
+      const r = await window.kitroom.moveMcpSecrets(editing);
+      await load();
+      const s = (await window.kitroom.listMcp())?.find((x) => x.name === editing);
+      if (s) {
+        const d = toDraft(s);
+        setDraft(d);
+        setSaved(d);
+      }
+      const vars = [...new Set(r.moved.map((m) => m.variable))].join(", ");
+      flow.setNotice({
+        text: r.moved.length
+          ? [t("mcp.secretsMoved", { n: r.moved.length, file: r.file, vars, line: r.loadLine }), r.left.length ? t("mcp.secretsLeft") : ""].filter(Boolean).join(" ")
+          : t("mcp.secretsNone"),
+      });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
   async function stop() {
     if (!confirm(t("mcp.unmanageConfirm"))) return;
     await window.kitroom.unmanageMcp();
@@ -168,6 +194,10 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
     problem && (problem === "bad-url" ? draft.url === saved.url : draft.command === saved.command) && draft.transport === saved.transport ? (
       <p className="mt-1 text-xs text-amber-400">{t(`mcp.problemHint.${problem}`, { command: draft.command })}</p>
     ) : null;
+
+  // Values still written as-is (shown masked); ${VAR} references arrive readable.
+  const storedServer = servers?.find((s) => s.name === editing);
+  const hasLiteralSecrets = [...Object.values(storedServer?.env ?? {}), ...Object.values(storedServer?.headers ?? {})].includes(MASK);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
@@ -291,7 +321,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
                 <Field label={t("mcp.args")} hint={t("mcp.argsHint")}>
                   <textarea className="input min-h-[80px] font-mono text-xs" value={draft.args} onChange={(e) => set("args", e.target.value)} placeholder={"-y\n@modelcontextprotocol/server-github"} />
                 </Field>
-                <Field label={t("mcp.env")} hint={`${t("mcp.envHint")} ${t("mcp.secretHint")}`}>
+                <Field label={t("mcp.env")} hint={`${t("mcp.envHint")} ${t("mcp.secretHint")} ${t("mcp.refHint")}`}>
                   <textarea className="input min-h-[80px] font-mono text-xs" value={draft.env} onChange={(e) => set("env", e.target.value)} placeholder="GITHUB_TOKEN=..." />
                 </Field>
               </>
@@ -301,7 +331,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
                   <input className="input font-mono" value={draft.url} onChange={(e) => set("url", e.target.value)} placeholder="https://example.com/mcp" />
                   {problemHint}
                 </Field>
-                <Field label={t("mcp.headers")} hint={`${t("mcp.headersHint")} ${t("mcp.secretHint")}`}>
+                <Field label={t("mcp.headers")} hint={`${t("mcp.headersHint")} ${t("mcp.secretHint")} ${t("mcp.refHint")}`}>
                   <textarea className="input min-h-[80px] font-mono text-xs" value={draft.headers} onChange={(e) => set("headers", e.target.value)} placeholder="Authorization=Bearer ..." />
                 </Field>
               </>
@@ -313,6 +343,11 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
               {editing && (
                 <button type="button" className="btn" onClick={remove}>
                   {t("agents.delete")}
+                </button>
+              )}
+              {editing && hasLiteralSecrets && !dirty && (
+                <button type="button" className="btn" onClick={moveSecrets} title={t("mcp.secretsMoveTip")}>
+                  {t("mcp.secretsMove")}
                 </button>
               )}
               <button type="button" className="btn ml-auto" onClick={stop}>

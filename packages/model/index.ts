@@ -162,9 +162,26 @@ function maskExtra(extra: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, typeof v === "number" || typeof v === "boolean" ? v : MASK]));
 }
 
+/** `${VAR}` → `VAR`; anything else (text around it, `${VAR:-default}`) → null. */
+export function envRefName(value: string): string | null {
+  return /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(value.trim())?.[1] ?? null;
+}
+
+/**
+ * A value that only names an environment variable — `${VAR}`, or `Bearer ${VAR}`
+ * for an Authorization header — holds no secret itself, so it is shown as written.
+ */
+export function isEnvRef(value: string): boolean {
+  return envRefName(value) !== null || /^Bearer \$\{[A-Za-z_][A-Za-z0-9_]*\}$/i.test(value.trim());
+}
+
+/** Hides env / header values, keeping `${VAR}` references readable. */
+export function maskValues(r?: Record<string, string>): Record<string, string> | undefined {
+  return r ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "string" && isEnvRef(v) ? v : MASK])) : undefined;
+}
+
 export function maskMcpServer(server: McpServer): McpServer {
-  const maskRecord = (r?: Record<string, string>) =>
-    r ? Object.fromEntries(Object.keys(r).map((k) => [k, MASK])) : undefined;
+  const maskRecord = maskValues;
   const extra = maskExtra(server.extra);
   return {
     ...server,
@@ -402,8 +419,7 @@ export interface ClaudeStatusLine {
 
 /** Masks a managed MCP server for display (same rules as maskMcpServer). */
 export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
-  const maskRecord = (r?: Record<string, string>) =>
-    r ? Object.fromEntries(Object.keys(r).map((k) => [k, MASK])) : undefined;
+  const maskRecord = maskValues;
   return {
     ...server,
     args: maskArgs(server.args),

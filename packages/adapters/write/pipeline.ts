@@ -15,7 +15,7 @@
 //
 // Every file path is checked by `assertWritable` before it is written.
 import { createHash, randomUUID } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, rm, rmdir, unlink } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, rmdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -34,7 +34,8 @@ import {
   type ClaudeMcpDef,
   type CommandChange,
 } from "./claude-mcp";
-import { readManagedMcp, readManagedRule } from "./config-store";
+import { readManagedMcp, readManagedRule, toRulesyncEntry } from "./config-store";
+import { codexRulesyncEntry } from "./mcp-env";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
@@ -361,8 +362,19 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   if (skills.length) features.push("skills");
   if (rule) features.push("rules");
   if (mcp) features.push("mcp");
-  const runs: { targets: string[]; features: string[] }[] = [];
-  if (features.length) runs.push({ targets: WRITABLE_AGENT_TOOLS.map((t) => RULESYNC_TARGET[t]), features });
+  const runs: { targets: string[]; features: string[]; inputRoot?: string }[] = [];
+  // Codex gets some MCP servers in another shape (`NAME = ${NAME}` env → env_vars, see
+  // mcp-env.ts): MCP then runs separately for Codex from its own staged mcp.jsonc.
+  const codexMcp = mcp?.filter((s) => s.targets.includes("codex")).map((s) => [s.name, codexRulesyncEntry(s)] as const) ?? [];
+  const codexMcpDiffers = codexMcp.some(([, e]) => e !== null);
+  const allTargets = WRITABLE_AGENT_TOOLS.map((t) => RULESYNC_TARGET[t]);
+  if (codexMcpDiffers) {
+    const rest = features.filter((f) => f !== "mcp");
+    if (rest.length) runs.push({ targets: allTargets, features: rest });
+    const others = WRITABLE_AGENT_TOOLS.filter((t) => t !== "codex").map((t) => RULESYNC_TARGET[t]);
+    if (others.length) runs.push({ targets: others, features: ["mcp"] });
+    runs.push({ targets: [RULESYNC_TARGET.codex], features: ["mcp"], inputRoot: "codex-mcp" });
+  } else if (features.length) runs.push({ targets: allTargets, features });
   // Claude Code only (see permissions.ts).
   if (permissions) runs.push({ targets: [RULESYNC_TARGET.claude], features: ["permissions"] });
   const settingsPath = claudeSettingsPath(ctx);
@@ -379,6 +391,14 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     if (project) await mkdir(stagingOut);
 
     let outputs: string[] = [];
+    if (codexMcpDiffers && mcp) {
+      const codexSource = join(stagingRoot, "codex-mcp");
+      const entries = new Map(codexMcp.filter(([, e]) => e !== null) as [string, Record<string, unknown>][]);
+      const mcpServers = Object.fromEntries(mcp.map((s) => [s.name, entries.get(s.name) ?? toRulesyncEntry(s)]));
+      await mkdir(codexSource);
+      await writeFile(join(codexSource, "mcp.jsonc"), `${JSON.stringify({ mcpServers }, null, 2)}\n`, { mode: 0o600 });
+      for (const run of runs) if (run.inputRoot) run.inputRoot = join(stagingRoot, run.inputRoot);
+    }
     if (runs.length > 0) {
       // rulesync merges into shared files: give it the real ones so other keys survive.
       const staged = [...(mcp ? mcpMergedFiles(ctx) : []), ...(permissions ? [settingsPath] : [])];
