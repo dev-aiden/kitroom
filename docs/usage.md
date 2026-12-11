@@ -228,6 +228,8 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 2. Change any choice if you like, then `Follow`. Values you filled in for the standard's `${VAR}` references in MCP servers are kept when a server follows a new version.
 3. `Preview & apply` writes the result to your tools, as for any import.
 
+`Standard…` also shows **Differences from the standard** for the current scope, on this computer only: each item of the standard is **Changed here**, **Not here**, **Missing values** (permissions, hooks and other merged settings lacking some of the standard's values) or **Same**, with `Compare` to see your version against the standard's (secret values hidden), and the items that are only yours. To take the standard's version of an item, choose the file again with `Update from file…` and tick its replace option.
+
 The Agents, Skills and MCP lists then mark items from the standard: **Standard** (as the standard has it) or **Changed** (you changed it here). `Stop following` keeps every item as it is and only removes the marks. The standard is kept under `~/.kitroom` (user-only). Nothing is deleted when a new version drops an item.
 
 ---
