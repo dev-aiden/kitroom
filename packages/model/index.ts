@@ -329,6 +329,20 @@ export const USER_ONLY_PERMISSION_MODES: readonly ClaudePermissionMode[] = ["aut
 export const CLAUDE_EFFORT_LEVELS = ["low", "medium", "high", "xhigh"] as const;
 
 /**
+ * Claude Code env vars that only name a model (code.claude.com/docs/en/model-config).
+ * They hold no secrets, so Kitroom shows them as written instead of hiding them.
+ */
+export const SUBAGENT_MODEL_ENV = "CLAUDE_CODE_SUBAGENT_MODEL";
+export const CLAUDE_MODEL_ENV: readonly string[] = [
+  SUBAGENT_MODEL_ENV,
+  "ANTHROPIC_DEFAULT_OPUS_MODEL",
+  "ANTHROPIC_DEFAULT_SONNET_MODEL",
+  "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+  "ANTHROPIC_DEFAULT_FABLE_MODEL",
+];
+export const isModelEnv = (name: string) => CLAUDE_MODEL_ENV.includes(name);
+
+/**
  * General Claude Code settings.json values managed by Kitroom. A missing value
  * means the key is not set (Claude Code's default).
  */

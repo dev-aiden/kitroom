@@ -368,10 +368,11 @@ Choose `Start with my current settings` to import the current values, then edit:
 |---|---|
 | Model (alias such as `sonnet`, `opus`, `haiku`, `opusplan`, or a full name) | `model` |
 | Effort (`low` / `medium` / `high` / `xhigh`) | `effortLevel` |
+| Subagent model: used by agents that do not set their own model. An agent's own `model` (including `inherit`) wins. | `env.CLAUDE_CODE_SUBAGENT_MODEL` |
 | Output style: a built-in one (`Explanatory`, `Learning`, `Concise`, `Proactive`) or the name of one of your styles. Case-sensitive. | `outputStyle` |
 | Default permission mode (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) | `permissions.defaultMode` |
 | Extra folders Claude may work in | `permissions.additionalDirectories` |
-| Environment variables | `env` |
+| Environment variables. Values are hidden, except variables that only name a model (`CLAUDE_CODE_SUBAGENT_MODEL`, `ANTHROPIC_DEFAULT_*_MODEL`). | `env` |
 | Status line: a command that draws the line under the prompt, with optional padding and refresh interval | `statusLine` |
 
 - An empty field removes the key, so Claude Code uses its default.

@@ -13,6 +13,7 @@ import { join } from "node:path";
 import {
   CLAUDE_EFFORT_LEVELS,
   CLAUDE_PERMISSION_MODES,
+  isModelEnv,
   MASK,
   USER_ONLY_PERMISSION_MODES,
   type ClaudePermissionMode,
@@ -82,7 +83,7 @@ async function writeStoredGeneral(ctx: PathContext, s: ManagedClaudeSettings): P
 }
 
 export function maskGeneral(s: ManagedClaudeSettings): ManagedClaudeSettings {
-  return s.env ? { ...s, env: Object.fromEntries(Object.keys(s.env).map((k) => [k, MASK])) } : s;
+  return s.env ? { ...s, env: Object.fromEntries(Object.entries(s.env).map(([k, v]) => [k, isModelEnv(k) ? v : MASK])) } : s;
 }
 
 export async function readManagedGeneral(ctx: PathContext): Promise<ManagedClaudeSettings | null> {
@@ -175,7 +176,7 @@ export async function importGeneral(ctx: PathContext): Promise<ManagedClaudeSett
 /** Env values written as-is (not ${VAR} references), for the project-file warning. */
 export function literalEnvNames(env: Record<string, string> | undefined): string[] {
   return Object.entries(env ?? {})
-    .filter(([, v]) => v.trim() !== "" && !/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim()))
+    .filter(([k, v]) => !isModelEnv(k) && v.trim() !== "" && !/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim()))
     .map(([k]) => k)
     .sort();
 }

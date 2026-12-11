@@ -120,7 +120,8 @@
 ### Claude Code 일반 설정 (`write/claude-general.ts`)
 - 관리 키는 `model`, `effortLevel`, `outputStyle`, `env`, `statusLine`, `permissions.defaultMode`, `permissions.additionalDirectories`만 (#22, #23). 다른 명령 실행 키(apiKeyHelper, awsAuthRefresh, otelHeadersHelper…)·managed 전용 키·나머지는 건드리지 않는다
 - `statusLine`은 `type: "command"`이고 Kitroom이 아는 필드(command·padding·refreshInterval·hideVimModeIndicator)만 있을 때 관리한다(`statusLineFrom`). 다른 모양은 가져오지도 지우지도 않음. 새로 생기거나 바뀐 명령은 `hook-commands` 경고에 `statusLine`으로 함께 나온다. 템플릿은 `gallery/statusline/`
-- 원본 `source/claude-settings.json`(0600). `env`는 렌더러로 보낼 때 가리고, 가려진 값을 그대로 보내면 저장된 값 유지
+- 원본 `source/claude-settings.json`(0600). `env`는 렌더러로 보낼 때 가리고, 가려진 값을 그대로 보내면 저장된 값 유지. 단 모델 이름만 담는 변수(`CLAUDE_MODEL_ENV`: `CLAUDE_CODE_SUBAGENT_MODEL`, `ANTHROPIC_DEFAULT_*_MODEL`)는 비밀값이 아니므로 가리지 않고, 미리보기·묶음 내보내기·`project-settings-env` 경고에서도 제외
+- 서브에이전트 기본 모델(#17)은 settings.json 키가 없어 `env.CLAUDE_CODE_SUBAGENT_MODEL`로 쓴다(공식 문서). 화면은 별도 칸으로 보여 주고 env 목록에서는 뺀다. 에이전트의 `model`이 우선
 - 값이 비면 키를 지운다. 단 파일에 Kitroom이 읽지 않는 모양(예: 문자열이 아닌 env 값)으로 있으면 지우지 않는다
 - `auto`·`bypassPermissions`는 프로젝트 설정에서 무시되므로 프로젝트에서 저장 거부. 미리보기 경고: `permission-mode`(bypassPermissions·dontAsk), `project-settings-env`(프로젝트에 값이 그대로 들어가는 env)
 

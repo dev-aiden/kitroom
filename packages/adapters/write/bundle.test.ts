@@ -37,7 +37,7 @@ beforeEach(async () => {
     headers: { Authorization: "Bearer SECRET_H" },
     targets: ["claude"],
   });
-  await saveManagedGeneral(ctx, { model: "sonnet", env: { API_KEY: "SECRET_GEN" } });
+  await saveManagedGeneral(ctx, { model: "sonnet", env: { API_KEY: "SECRET_GEN", CLAUDE_CODE_SUBAGENT_MODEL: "haiku" } });
   await mkdir(join(forgePaths(ctx).source), { recursive: true });
   await writeFile(
     hooksPath(ctx),
@@ -88,7 +88,7 @@ test("a bundle carries the files and no secret values", async () => {
   assert.deepEqual(mcp.github.env, { GITHUB_TOKEN: "${GITHUB_TOKEN_2}", REF: "${ALREADY}" });
   assert.equal(mcp.docs.url, "https://docs.example.com/mcp?api_key=${DOCS_API_KEY}&x=1");
   assert.deepEqual(mcp.docs.headers, { Authorization: "Bearer ${DOCS_AUTHORIZATION}" });
-  assert.deepEqual(JSON.parse(b.files["claude-settings.json"]!).env, { API_KEY: "${API_KEY}" });
+  assert.deepEqual(JSON.parse(b.files["claude-settings.json"]!).env, { API_KEY: "${API_KEY}", CLAUDE_CODE_SUBAGENT_MODEL: "haiku" }, "model names stay as written");
   const hook = JSON.parse(b.files["claude-hooks.json"]!).hooks.Stop[0].hooks;
   assert.equal(hook[0].url, "https://hook.example.com/x?token=${HOOK_TOKEN}");
   assert.deepEqual(hook[0].headers, { "X-Api-Key": "${HOOK_HEADER_X_API_KEY}" });

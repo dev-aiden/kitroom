@@ -94,10 +94,10 @@ test("warns about modes that skip prompts and about env values in project files"
   await mkdir(project, { recursive: true });
   ctx = { ...ctx, project };
   await assert.rejects(saveManagedGeneral(ctx, { defaultMode: "bypassPermissions" }), /ignores "bypassPermissions" in project settings/);
-  await saveManagedGeneral(ctx, { defaultMode: "plan", env: { TOKEN: "abc", REF: "${HOME_TOKEN}" } });
+  await saveManagedGeneral(ctx, { defaultMode: "plan", env: { TOKEN: "abc", REF: "${HOME_TOKEN}", CLAUDE_CODE_SUBAGENT_MODEL: "haiku" } });
   const set = await preview(ctx, runners);
-  assert.deepEqual(set.warnings, [{ kind: "project-settings-env", names: ["TOKEN"] }]);
-  assert.deepEqual(JSON.parse(set.changes[0]!.after!), { env: { TOKEN: "abc", REF: "${HOME_TOKEN}" }, permissions: { defaultMode: "plan" } });
+  assert.deepEqual(set.warnings, [{ kind: "project-settings-env", names: ["TOKEN"] }], "model names are not secrets");
+  assert.deepEqual(JSON.parse(set.changes[0]!.after!), { env: { TOKEN: "abc", REF: "${HOME_TOKEN}", CLAUDE_CODE_SUBAGENT_MODEL: "haiku" }, permissions: { defaultMode: "plan" } });
 });
 
 test("values in shapes Kitroom does not read are kept; bad input is rejected", async () => {
@@ -149,4 +149,13 @@ test("status line: imported as is, a new or changed command is listed in the pre
   assert.deepEqual(await importGeneral(ctx), {});
   assert.deepEqual(await pending(), []);
   assert.equal(await readFile(settings, "utf8"), odd);
+});
+
+test("model-only env vars are shown as written; other env values stay hidden", async () => {
+  await saveManagedGeneral(ctx, { env: { CLAUDE_CODE_SUBAGENT_MODEL: "haiku", API_KEY: "abc" } });
+  assert.deepEqual((await readManagedGeneral(ctx))?.env, { CLAUDE_CODE_SUBAGENT_MODEL: "haiku", API_KEY: MASK });
+  const set = await preview(ctx, runners);
+  const shown = JSON.stringify(displayChangeSet(set).changes);
+  assert.match(shown, /CLAUDE_CODE_SUBAGENT_MODEL\\": \\"haiku/);
+  assert.doesNotMatch(shown, /"abc|\\"abc/);
 });
