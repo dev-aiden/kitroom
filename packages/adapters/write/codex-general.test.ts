@@ -45,10 +45,19 @@ const pending = async () => (await preview(ctx, runners)).changes.filter((c) => 
 
 test("setCodexModel changes only the top-level model line", () => {
   const out = setCodexModel(USER_CONFIG, "gpt-5-codex");
-  assert.equal(out, USER_CONFIG.replace('model = "gpt-5" # pinned', 'model = "gpt-5-codex"'));
+  assert.equal(out, USER_CONFIG.replace('model = "gpt-5" # pinned', 'model = "gpt-5-codex" # pinned'));
   assert.equal((parseToml(out) as { profiles: { work: { model: string } } }).profiles.work.model, "o3", "a table's model is not the top-level one");
   assert.equal(setCodexModel(USER_CONFIG, "gpt-5"), USER_CONFIG, "same value: text untouched");
   assert.equal(setCodexModel(USER_CONFIG, undefined), USER_CONFIG.replace('model = "gpt-5" # pinned\n', ""));
+});
+
+test("setCodexModel keeps a comment at the end of the model line and the key's spelling", () => {
+  assert.equal(setCodexModel('model = "a"  # main model\nx = 1\n', "b"), 'model = "b"  # main model\nx = 1\n');
+  assert.equal(setCodexModel("'model' = 'a' # note\n", "b"), "'model' = \"b\" # note\n");
+  // A '#' inside the value is not a comment.
+  assert.equal(setCodexModel('model = "a#1"\n', "b"), 'model = "b"\n');
+  // Removing the key drops the whole line, comment included.
+  assert.equal(setCodexModel('model = "a" # c\nx = 1\n', undefined), "x = 1\n");
 });
 
 test("setCodexModel adds the key before the first table and keeps line endings", () => {
