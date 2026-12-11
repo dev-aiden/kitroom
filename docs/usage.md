@@ -237,7 +237,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 
 | Screen | Templates |
 |---|---|
-| Agents | Code reviewer, Test writer, Debugger, Security reviewer, Refactorer, Docs writer |
+| Agents | Code reviewer, Test writer, Debugger, Security reviewer, Refactorer, Docs writer, Codebase explorer |
 | Skills | Commit message, Pull request description, Changelog entry, Explain code |
 | Rules (`Add section`) | Reply in Korean, Small focused commits, Verify before saying done, Ask before risky commands |
 | MCP | Playwright (browser), Context7 (library docs), Memory |
@@ -245,6 +245,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 - A template **only fills in the form**. You still save and apply yourself.
 - Instructions are in English (models follow them most reliably). Edit them freely.
 - If the name is taken, a number is added (`code-reviewer-2`).
+- Some agent templates come with a recommended model, shown in the list (Codebase explorer: `haiku`, Security reviewer: `opus`). Clear the field to use your default model.
 - Rule sections are **appended** to your rules, never replacing them, and are not added twice.
 - MCP templates need Node.js; the first run downloads the package.
 
@@ -262,7 +263,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
    - **Name**: letters, digits, `-`, `_` (e.g. `code-reviewer`). Used as the file name.
    - **Description**: *when* the tool should use this agent.
    - **Apply to**: Claude Code and/or Codex CLI. Skills, rules and MCP servers have the same choice, per item. Untick a tool and the next apply removes what Kitroom wrote for it (kept if you edited the file since; backed up, `Undo` restores it).
-   - **Model / Tools**: Claude Code only. Optional.
+   - **Model / Tools**: Claude Code only. Optional. When the model is empty and the agent is clearly read-only (a tool list with only reading tools such as `Read`, `Grep`, `Glob`), Kitroom suggests one from the name and description: `haiku` for lookups and summaries, `opus` for security or architecture audits. Press `Use` to fill it in. Kitroom decides this by fixed rules, without calling an AI.
    - **Codex model / Codex reasoning effort** (shown when Codex is ticked): Codex only, e.g. `opus` for Claude Code and a Codex model with `high` effort for Codex. Empty = Codex's default. Reasoning levels depend on the model.
    - **Instructions**: the agent's system prompt.
 3. `Create agent` → `Preview & apply` → `Apply N change(s)`

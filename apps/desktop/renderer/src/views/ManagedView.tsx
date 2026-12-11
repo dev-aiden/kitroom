@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { WRITABLE_AGENT_TOOLS, type ManagedAgent, type ManagedKind, type ManagedSkill, type ToolId } from "@kitroom/model";
+import { suggestAgentModel, WRITABLE_AGENT_TOOLS, type ManagedAgent, type ManagedKind, type ManagedSkill, type ToolId } from "@kitroom/model";
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
@@ -59,6 +59,22 @@ function fromDraft(kind: ManagedKind, d: Draft): Managed {
     codexModel: d.codexModel.trim() || undefined,
     codexReasoningEffort: d.codexEffort.trim() || undefined,
   };
+}
+
+/** Rule-based model suggestion under the agent's model field (#16). Shown only while the field is empty. */
+function ModelSuggestion({ draft, onUse }: { draft: Draft; onUse(model: string): void }) {
+  const t = useT();
+  if (draft.model.trim()) return null;
+  const hint = suggestAgentModel({ name: draft.name, description: draft.description, tools: draft.tools.split(",").map((x) => x.trim()).filter(Boolean) });
+  if (!hint) return null;
+  return (
+    <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
+      <span>{t("agents.modelSuggest", { model: hint.model, reason: t(`agents.modelReason.${hint.reason}`) })}</span>
+      <button type="button" className="text-sky-400 hover:underline" onClick={() => onUse(hint.model)}>
+        {t("agents.modelSuggestUse")}
+      </button>
+    </div>
+  );
 }
 
 const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
@@ -385,6 +401,7 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
             <div className="grid grid-cols-2 gap-4">
               <Field label={t("agents.model")} hint={t("agents.modelHint")}>
                 <input className="input font-mono" value={draft.model} onChange={(e) => set("model", e.target.value)} placeholder="sonnet" />
+                <ModelSuggestion draft={draft} onUse={(m) => set("model", m)} />
               </Field>
               <Field label={t("agents.tools")} hint={t("agents.toolsHint")}>
                 <input className="input font-mono" value={draft.tools} onChange={(e) => set("tools", e.target.value)} placeholder="Read, Grep, Glob" />
