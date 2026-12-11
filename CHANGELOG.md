@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Docs: how to keep your own computers in sync with a private repository followed as your standard (#29), and review notes for Codex permissions and hooks, an approval flow, usage counts and side-by-side runs (`docs/ko/subissues-review.md`; #49, #50, #32, #46, #47, #48).
 - Standard from git: **From git…** in `Standard…` takes the bundle from a repository (branch or tag optional) with your own `git` and its usual sign-in, and `Check for update` fetches it again on demand. Kitroom never reads or keeps a password and fetches nothing on its own (#28).
 - Differences from the standard: `Standard…` lists each item of the standard as changed here, missing, missing some values or the same, with a side-by-side comparison (values hidden) and the items that are only yours (#31).
 - Follow a standard: `Standard…` adopts a settings bundle (for example your team's) as the base of the current scope with your own settings on top. A new version updates the items you left alone, keeps the ones you changed or removed, and only adds values to permissions, hooks and other merged settings. Agents, Skills and MCP lists mark items as **Standard** or **Changed** (#30).

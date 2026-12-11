@@ -232,6 +232,8 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 
 **From git…** takes the bundle file from a git repository instead: the repository (`https://…`, `ssh://…`, `git@host:team/repo.git` or a folder on this computer), the bundle file's path in it, and a branch or tag if not the default. Kitroom runs your own `git` to fetch that one file and deletes the copy; signing in to the repository is your usual git setup (credential helper, SSH key), and Kitroom never reads or keeps a password. Leave the user name and password out of the address. The standard then remembers the repository, and `Check for update` fetches it again: either "up to date" or the import dialog for the new version, with the same choices as above. Nothing is fetched until you press a button.
 
+To keep your own computers in sync, use a private repository as your own standard: on one computer, `Export bundle…` and commit and push it yourself; on the other, follow it with `From git…` and `Check for update`. Items you left alone there follow the new version, items you changed there stay and show under the differences, and secrets stay out of the repository (they become `${VAR}` references; values you filled in are kept).
+
 The Agents, Skills and MCP lists then mark items from the standard: **Standard** (as the standard has it) or **Changed** (you changed it here). `Stop following` keeps every item as it is and only removes the marks. The standard is kept under `~/.kitroom` (user-only). Nothing is deleted when a new version drops an item.
 
 ---
