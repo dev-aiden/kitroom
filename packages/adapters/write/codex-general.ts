@@ -88,6 +88,8 @@ export async function importCodexGeneral(ctx: PathContext): Promise<ManagedCodex
 
 const HEADER = /^\s*\[/;
 const MODEL_LINE = /^\s*(model|"model"|'model')\s*=/;
+/** A one-line string value with an optional trailing comment, so the comment can be kept. */
+const MODEL_VALUE = /^(\s*(?:model|"model"|'model')\s*=\s*)("(?:[^"\\]|\\.)*"|'[^']*')(\s*#.*)?$/;
 const MULTILINE_OPEN = /("""|''')/g;
 
 /**
@@ -137,7 +139,11 @@ export function setCodexModel(text: string | null, model: string | undefined): s
 
   if (at >= 0) {
     if (line === null) lines.splice(at, 1);
-    else lines[at] = `${/^\s*/.exec(lines[at]!)![0]}${line}`;
+    else {
+      const m = MODEL_VALUE.exec(lines[at]!);
+      // Keep the key's spelling and a trailing comment; otherwise rewrite the whole line.
+      lines[at] = m ? `${m[1]}${JSON.stringify(model)}${m[3] ?? ""}` : `${/^\s*/.exec(lines[at]!)![0]}${line}`;
+    }
   } else if (line !== null) {
     // After the last top-level line (before blank lines that lead into the first table).
     let insert = end;
