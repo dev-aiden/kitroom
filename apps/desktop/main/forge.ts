@@ -42,6 +42,7 @@ import {
   parseBundle,
   planBundleImport,
   checkMcpServers,
+  moveMcpSecretsToEnv,
   codexLoss,
   listImportConflicts,
   matchParity,
@@ -289,6 +290,11 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const list = await readManagedMcp(c);
     if (!list) return [];
     return checkMcpServers(list, { PATH: await resolvedPath(), PATHEXT: process.env.PATHEXT, project: c.project });
+  });
+  // Values go to a user-only file; only variable names and field names come back.
+  handle(IPC.moveMcpSecrets, async (name: string) => {
+    if (process.platform === "win32") throw new Error("Not available on Windows yet.");
+    return moveMcpSecretsToEnv(ctx(), String(name));
   });
   handle(IPC.codexLoss, () => codexLoss(ctx()));
   handle(IPC.importConflicts, () => listImportConflicts(ctx()));

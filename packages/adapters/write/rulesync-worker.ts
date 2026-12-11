@@ -2,7 +2,7 @@
 // folder, so rulesync can only ever write inside that folder. The parent compares
 // the staged files with the real ones and applies them itself (with backups).
 //
-// Input:  KITROOM_JOB    JSON { stagingRoot, stagingHome, inputRoot, runs: [{ targets, features }], global, outputRoot }
+// Input:  KITROOM_JOB    JSON { stagingRoot, stagingHome, inputRoot, runs: [{ targets, features, inputRoot? }], global, outputRoot }
 //         Each run is one `generate` (features can need different targets).
 // Output: KITROOM_RESULT path of a JSON file to write { outputs: string[] }
 import { realpathSync, writeFileSync } from "node:fs";
@@ -14,7 +14,8 @@ interface Job {
   stagingRoot: string;
   stagingHome: string;
   inputRoot: string;
-  runs: { targets: string[]; features: string[] }[];
+  /** A run's own inputRoot (inside the staging root) replaces the job's, e.g. Codex-only MCP. */
+  runs: { targets: string[]; features: string[]; inputRoot?: string }[];
   /** false = project mode: generate into `outputRoot` (a staging project folder). */
   global?: boolean;
   outputRoot?: string;
@@ -48,10 +49,11 @@ if (!inside(outputRoot, root)) fail("output folder is outside the staging root")
 // Paths are relative to the output root (the staging home or staging project).
 const outputs = new Set<string>();
 for (const run of job.runs) {
+  if (run.inputRoot && !inside(realpathSync(run.inputRoot), root)) fail("run input is outside the staging root");
   const result = await generate({
     global,
     ...(global ? {} : { outputRoots: [outputRoot] }),
-    inputRoots: [job.inputRoot],
+    inputRoots: [run.inputRoot ?? job.inputRoot],
     targets: run.targets as never,
     features: run.features as never,
     delete: false,

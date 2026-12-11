@@ -111,6 +111,7 @@ export {
   type BundleImportPlan,
 } from "./write/bundle-import";
 export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/mcp-check";
+export { moveMcpSecretsToEnv, readSecretsEnv, secretsEnvPath, type MoveSecretsResult, type MovedSecret } from "./write/mcp-env";
 export { listImportConflicts, resolveImportConflict, type ConflictKind, type ImportConflict } from "./write/import-conflicts";
 export { matchParity, parityReport, type ParityGroup, type ParityItem, type ParityKind } from "./write/parity";
 export { applyDetail, restoreTo, type ApplyDetail, type ApplyDetailFile, type RestoreResult } from "./write/pipeline";

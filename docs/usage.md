@@ -355,6 +355,12 @@ Good to know:
   - Codex reads `.codex/config.toml` only in trusted projects.
   - `.mcp.json` is usually committed to git: use environment references like `${GITHUB_TOKEN}` instead of literal tokens. The preview warns about literal values.
 - Codex-only settings such as `startup_timeout_sec` or `enabled = false` appear under `Other Codex settings` and are kept.
+
+**Keeping secrets in one place.** A value can be a reference like `${GITHUB_TOKEN}` instead of the token itself; references are shown as written (they hold no secret). Both tools then read the value from their environment:
+- Claude Code fills in `${VAR}` in the command, arguments, environment variables, URL and headers.
+- Codex fills in nothing itself, so Kitroom writes what Codex reads from the environment: `GITHUB_TOKEN=${GITHUB_TOKEN}` (same name on both sides) becomes `env_vars = ["GITHUB_TOKEN"]`, `Authorization=Bearer ${VAR}` becomes `bearer_token_env_var`, and a header whose whole value is `${VAR}` becomes `env_http_headers`. Anything else with `${VAR}` (another name, text around it, arguments, URL) reaches Codex as written, and the list shows **Codex · check** for it.
+- `Move secrets to one place` (shown for a saved server with hidden env or header values; macOS and Linux) moves those values to `~/.kitroom/secrets.env`, readable only by you, and writes references in their place. A value already there under the same name is reused, so two servers with the same token share one variable. Add the line the app shows (`[ -f '…/secrets.env' ] && . '…/secrets.env'`) to your shell profile — `~/.zshenv` for zsh, `~/.bashrc` and `~/.bash_profile` for bash — and open a new terminal. Kitroom's own terminal passes the values to the CLIs it starts. Then `Preview & apply`.
+- Secret-looking arguments and URL values are not moved, because Codex cannot read them from the environment.
 - A server your tools cannot start gets a badge in the list and a note under its field: `Not on PATH` (the stdio command is not found on your login shell's PATH), `File missing` (a command written as a path does not exist) or `Bad URL` (an HTTP/SSE URL that does not start with `http://` or `https://`). Nothing is run to check this. Commands with variables (`${VAR}`), `~` or a path relative to where the tool starts are not judged.
 
 > ⚠️ **If you started the app from inside Claude Code** (e.g. `npm run dev` in a Claude Code terminal), global Claude Code MCP changes are blocked, because Claude Code refuses registrations from inside its own session. Open the app normally instead.

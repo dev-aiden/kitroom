@@ -12,6 +12,8 @@ export function lossText(t: T, f: LossyField): string {
       return f.key;
     case "header":
       return t("preview.lossy.header", { name: f.name });
+    case "env":
+      return t("preview.lossy.env", { name: f.name });
     case "import":
       return t("preview.lossy.import", { path: f.path });
     case "size":

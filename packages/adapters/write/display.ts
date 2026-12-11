@@ -2,14 +2,17 @@
 // MCP config masked. The real ChangeSet stays in the main process.
 import { basename } from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
-import { isModelEnv, MASK, maskArgs, maskUrl } from "@kitroom/model";
+import { isEnvRef, isModelEnv, MASK, maskArgs, maskUrl } from "@kitroom/model";
 import type { ClaudeMcpDef } from "./claude-mcp";
 import type { ChangeSet } from "./pipeline";
 
 const SECRET_KEY = /(key|token|secret|password|passwd|auth|credential|bearer|cookie|session)/i;
 
+/** Hides record values; `${VAR}` references stay readable (they hold no secret). */
 const maskRecord = (r: unknown) =>
-  r && typeof r === "object" && !Array.isArray(r) ? Object.fromEntries(Object.keys(r).map((k) => [k, MASK])) : r;
+  r && typeof r === "object" && !Array.isArray(r)
+    ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "string" && isEnvRef(v) ? v : MASK]))
+    : r;
 
 export function maskClaudeDef(def: ClaudeMcpDef | null): ClaudeMcpDef | null {
   if (!def) return null;

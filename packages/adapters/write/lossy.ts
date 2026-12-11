@@ -4,7 +4,7 @@
 // these fields (or writes them in a form Codex does not read), so the preview
 // lists them for items whose Codex output changes. Each claim is checked against
 // real rulesync output in lossy.test.ts; recheck when rulesync is upgraded.
-import type { ManagedAgent, ManagedMcpServer, ManagedRule, ManagedSkill } from "@kitroom/model";
+import { envRefName, type ManagedAgent, type ManagedMcpServer, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import type { PathContext } from "../types";
 import { readManagedMcp, readManagedRule } from "./config-store";
 import { SKILL_KEYS } from "./import";
@@ -21,6 +21,14 @@ export type LossyField =
   | { kind: "sse" }
   /** MCP header mixing ${VAR} with other text: written as is; Codex does not expand it. */
   | { kind: "header"; name: string }
+  /**
+   * MCP env value with ${VAR} that is not `NAME = ${NAME}`: Codex can only forward a
+   * variable under its own name (`env_vars`), so this one reaches the server as written.
+   */
+  | { kind: "env"; name: string }
+  /** MCP arguments or URL with ${VAR}: Codex does not expand them. */
+  | { kind: "args" }
+  | { kind: "url" }
   /** Rule line importing another file (`@path`): Claude Code reads that file; Codex has no imports. */
   | { kind: "import"; path: string }
   /** Rule longer than Codex reads by default (project_doc_max_bytes, 32 KiB): the rest is cut off. */
@@ -63,6 +71,12 @@ export function mcpLoss(m: ManagedMcpServer): LossyField[] {
   if (!m.targets.includes("codex")) return [];
   const out: LossyField[] = [];
   if (m.transport === "sse") out.push({ kind: "sse" });
+  if (m.transport === "stdio") {
+    for (const [name, value] of Object.entries(m.env ?? {})) {
+      if (value.includes("${") && envRefName(value) !== name) out.push({ kind: "env", name });
+    }
+    if (m.args?.some((a) => a.includes("${"))) out.push({ kind: "args" });
+  } else if (m.url?.includes("${")) out.push({ kind: "url" });
   for (const [name, value] of Object.entries(m.headers ?? {})) {
     if (!value.includes("${") || ENV_REF.test(value)) continue;
     if (name.toLowerCase() === "authorization" && BEARER_REF.test(value)) continue;
