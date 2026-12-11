@@ -2,12 +2,17 @@
 
 ## [Unreleased]
 
+## [0.5.0]
+
 ### Added
 - Docs: how to keep your own computers in sync with a private repository followed as your standard (#29), and review notes for Codex permissions and hooks, an approval flow, usage counts and side-by-side runs (`docs/ko/subissues-review.md`; #49, #50, #32, #46, #47, #48).
 - Standard from git: **From git…** in `Standard…` takes the bundle from a repository (branch or tag optional) with your own `git` and its usual sign-in, and `Check for update` fetches it again on demand. Kitroom never reads or keeps a password and fetches nothing on its own (#28).
 - Differences from the standard: `Standard…` lists each item of the standard as changed here, missing, missing some values or the same, with a side-by-side comparison (values hidden) and the items that are only yours (#31).
 - Follow a standard: `Standard…` adopts a settings bundle (for example your team's) as the base of the current scope with your own settings on top. A new version updates the items you left alone, keeps the ones you changed or removed, and only adds values to permissions, hooks and other merged settings. Agents, Skills and MCP lists mark items as **Standard** or **Changed** (#30).
 - MCP secrets in one place: `${VAR}` references are shown as written, and Codex gets them in the shape it reads from the environment (`NAME=${NAME}` env → `env_vars`, alongside the existing `bearer_token_env_var` / `env_http_headers` for headers). `Move secrets to one place` moves a server's env and header values to `~/.kitroom/secrets.env` (user-only) and writes references instead; load that file from your shell profile. Kitroom's terminal passes the values to the CLIs it starts. Codex notes now also cover env references under another name, and `${VAR}` in arguments or the URL (#40).
+- **Codex settings** tab (shown when Codex is detected): the default `model` in Codex's `config.toml`. Only that one line changes; profiles, approval and sandbox settings, MCP servers and comments stay as they are (#17).
+- General settings: **Subagent model** (`env.CLAUDE_CODE_SUBAGENT_MODEL`), used by agents that set no model of their own. Variables that only name a model are no longer hidden (#17).
+- Agent model suggestions: for a clearly read-only agent with no model, Kitroom suggests `haiku` for lookups and summaries or `opus` for security and architecture audits, by fixed rules. New **Codebase explorer** template; agent templates show their recommended model (#16, #18).
 - **Profiles…** on the Apply to bar: save Kitroom's lists of the current scope under a name (Work, Side project, …) and switch in one step. The lists before a switch are kept as "Before switching". Tools change on the next apply: items the profile does not have are removed then, with preview and undo. Profiles stay on this computer with secrets as they are, in user-only files.
 
 ## [0.4.0]
