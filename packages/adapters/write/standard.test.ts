@@ -53,7 +53,7 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 test("adopting a standard adds its items under the user's own, and the report shows where each came from", async () => {
   const v1 = await exported();
   await adopt(v1, { "mcp:github:GITHUB_TOKEN": secret });
-  assert.equal((await stat(join(me.home, ".kitroom", "standard", "standard.json"))).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal((await stat(join(me.home, ".kitroom", "standard", "standard.json"))).mode & 0o777, 0o600);
   assert.equal((await readStandard(me))?.info.name, "Team standard");
 
   let report = (await standardReport(me))!;
