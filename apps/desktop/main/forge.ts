@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -25,6 +25,10 @@ import {
   restoreTo,
   importAgents,
   importGeneral,
+  importCodexGeneral,
+  readCodexGeneral,
+  saveCodexGeneral,
+  unmanageCodexGeneral,
   importOutputStyles,
   detectDrift,
   importKeybindings,
@@ -325,6 +329,10 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.getClaudeGeneral, () => readManagedGeneral(ctx()));
   handle(IPC.saveClaudeGeneral, (s: ManagedClaudeSettings) => saveManagedGeneral(ctx(), s));
   handle(IPC.importClaudeGeneral, () => importGeneral(ctx()));
+  handle(IPC.getCodexGeneral, () => readCodexGeneral(ctx()));
+  handle(IPC.saveCodexGeneral, (s: ManagedCodexSettings) => saveCodexGeneral(ctx(), s));
+  handle(IPC.importCodexGeneral, () => importCodexGeneral(ctx()));
+  handle(IPC.unmanageCodexGeneral, () => unmanageCodexGeneral(ctx()));
   handle(IPC.unmanageClaudeGeneral, () => unmanageGeneral(ctx()));
 
   handle(IPC.getOutputStyles, () => listOutputStyles(ctx()));

@@ -16,10 +16,11 @@ import { ThemeProvider, useResolvedTheme } from "./theme";
 import { ManagedView } from "./views/ManagedView";
 import { McpView } from "./views/McpView";
 import { ClaudeSettingsView } from "./views/ClaudeSettingsView";
+import { CodexSettingsView } from "./views/CodexSettingsView";
 import { RulesView } from "./views/RulesView";
 import { TerminalView } from "./views/TerminalView";
 
-type View = "overview" | "agents" | "skills" | "rules" | "mcp" | "claude" | "terminal";
+type View = "overview" | "agents" | "skills" | "rules" | "mcp" | "claude" | "codex" | "terminal";
 
 export function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -183,7 +184,8 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
 
   // Claude settings only when Claude Code is detected and not turned off.
   const claudeShown = visibleTools.some((x) => x.id === "claude");
-  const views: View[] = ["overview", "agents", "skills", "rules", "mcp", ...(claudeShown ? (["claude"] as const) : []), "terminal"];
+  const codexShown = visibleTools.some((x) => x.id === "codex");
+  const views: View[] = ["overview", "agents", "skills", "rules", "mcp", ...(claudeShown ? (["claude"] as const) : []), ...(codexShown ? (["codex"] as const) : []), "terminal"];
   const timeText = overview ? new Date(overview.readAt).toLocaleTimeString(lang) : "";
 
   return (
@@ -245,7 +247,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       )}
       {error && <div className="border-b border-red-900 bg-red-950/50 px-4 py-2 text-xs text-red-300">{error}</div>}
 
-      {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude") && (
+      {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude" || view === "codex") && (
         <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} onProfiles={() => setProfiles(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
@@ -254,6 +256,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {view === "rules" && <RulesView key={`rules-${scope}-${project}-${sourceEpoch}`} shortPath={homePath} />}
       {view === "mcp" && <McpView key={`mcp-${scope}-${project}-${sourceEpoch}`} shortPath={homePath} />}
       {view === "claude" && claudeShown && <ClaudeSettingsView key={`claude-${scope}-${project}-${sourceEpoch}`} scope={scope} shortPath={homePath} />}
+      {view === "codex" && codexShown && <CodexSettingsView key={`codex-${scope}-${project}-${sourceEpoch}`} shortPath={homePath} />}
 
       {/* Kept mounted so running CLIs survive switching views. */}
       <TerminalView

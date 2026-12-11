@@ -125,6 +125,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
 | **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files and keybindings. Shown when Claude Code is detected. |
+| **Codex settings** | Codex `config.toml`: the default model. Shown when Codex is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -446,7 +447,18 @@ Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: C
 - Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
 - Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
 
-### 6-8. Terminal
+### 6-8. Codex settings (default model)
+
+Shown when Codex is detected. Kitroom manages one value in Codex's `config.toml` (`~/.codex/config.toml`, or `.codex/config.toml` in a project, which Codex reads only in trusted projects): the top-level `model`.
+
+1. Open **Codex settings** and choose `Start with my current settings` to import the current value.
+2. Type a model name, `Save changes`, then `Preview & apply`. An empty field removes the key, and Codex uses its own default.
+
+- Only the one `model = …` line changes. Profiles (`[profiles.*]`, which have their own `model`), approval and sandbox settings, MCP servers you wrote, comments and formatting stay as they are. If the file is not valid TOML, or Kitroom cannot change the line without touching anything else, it refuses and asks you to change it by hand.
+- An agent's own Codex model (agent editor → Codex model) still wins for that agent.
+- If the model is changed outside Kitroom, the file is listed in the "changed outside Kitroom" banner. Changes to keys Kitroom does not manage are not reported.
+
+### 6-9. Terminal
 
 1. Click `+ Claude Code`, `+ Codex CLI`, `+ Shell`, … under `New tab`.
    - A greyed-out button means that CLI was not found on your PATH.
@@ -465,7 +477,7 @@ Shortcuts (⌘ on macOS, Ctrl on Windows/Linux):
 - Click `https://…` links in the output to open them in your browser.
 - When a program exits, a `Run again` button appears.
 
-### 6-9. Settings
+### 6-10. Settings
 
 - **Language**: system / 한국어 / English
 - **Theme**: system / light / dark

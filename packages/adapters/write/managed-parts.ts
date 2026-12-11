@@ -3,12 +3,14 @@
 // (Claude Code saves the theme into settings.json, for example), so "changed
 // outside Kitroom" for these files means: the part Kitroom manages changed.
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { parse as parseToml } from "smol-toml";
 import { PERMISSION_ACTIONS } from "@kitroom/model";
 import { claudePaths } from "../claude/paths";
 import { codexPaths } from "../codex/paths";
 import type { PathContext } from "../types";
 import { generalFrom } from "./claude-general";
+import { codexGeneralPath } from "./codex-general";
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -35,7 +37,7 @@ export function sharedFiles(ctx: PathContext): { settings: string; codexConfig: 
  * file is not a shared file (Kitroom owns all of it). Unreadable text gets a
  * fingerprint of its own, so it counts as changed.
  */
-export function managedPartsHash(ctx: PathContext, path: string, text: string): string | null {
+export function managedPartsHash(ctx: PathContext, path: string, text: string, legacy = false): string | null {
   const f = sharedFiles(ctx);
   let part: unknown;
   try {
@@ -48,7 +50,10 @@ export function managedPartsHash(ctx: PathContext, path: string, text: string): 
         general: generalFrom(s),
       };
     } else if (path === f.codexConfig) {
-      part = (parseToml(text) as Json).mcp_servers ?? null;
+      const config = parseToml(text) as Json;
+      // `model` counts only while Kitroom manages it (codex-general.ts). Without it
+      // the fingerprint has the shape older versions recorded.
+      part = !legacy && existsSync(codexGeneralPath(ctx)) ? { mcp: config.mcp_servers ?? null, model: config.model ?? null } : (config.mcp_servers ?? null);
     } else if (path === f.mcpJson) {
       part = (JSON.parse(text) as Json).mcpServers ?? null;
     } else {
@@ -78,5 +83,7 @@ export function editedOutside(
   const parts = managedPartsHash(ctx, path, text);
   if (parts === null) return true;
   const recorded = state.parts[path];
-  return recorded !== undefined && recorded !== parts;
+  if (recorded === undefined || recorded === parts) return false;
+  // Recorded before Kitroom managed config.toml's model: compare the MCP part only.
+  return recorded !== managedPartsHash(ctx, path, text, true);
 }
