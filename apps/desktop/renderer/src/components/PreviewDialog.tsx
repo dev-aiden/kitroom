@@ -134,7 +134,7 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                 <span className="ml-auto text-xs text-neutral-500">{open === c.path ? t("preview.hideDiff") : t("preview.showDiff")}</span>
               </button>
               {c.merged && (
-                <p className="mt-2 text-xs text-sky-300">{t(/[\\/]settings\.json$/.test(c.path) ? "preview.mergedSettings" : "preview.merged")}</p>
+                <p className="mt-2 text-xs text-sky-300">{t(/[\\/]settings\.json$/.test(c.path) ? "preview.mergedSettings" : /[\\/]config\.toml$/.test(c.path) ? "preview.mergedCodexConfig" : "preview.merged")}</p>
               )}
               {c.unmanagedOverwrite && <p className="mt-2 text-xs text-amber-300">{t("preview.unmanaged")}</p>}
               {c.externalEdit && <p className="mt-2 text-xs text-amber-300">{t(c.action === "create" ? "preview.externalDelete" : "preview.externalEdit")}</p>}
