@@ -170,7 +170,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
       const vars = [...new Set(r.moved.map((m) => m.variable))].join(", ");
       flow.setNotice({
         text: r.moved.length
-          ? [t("mcp.secretsMoved", { n: r.moved.length, file: r.file, vars, line: r.loadLine }), r.left.length ? t("mcp.secretsLeft") : ""].filter(Boolean).join(" ")
+          ? [t("mcp.secretsMoved", { n: r.moved.length, file: shortPath(r.file), vars, line: r.loadLine }), r.left.length ? t("mcp.secretsLeft") : ""].filter(Boolean).join(" ")
           : t("mcp.secretsNone"),
       });
     } catch (e) {
