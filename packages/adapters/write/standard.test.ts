@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -10,7 +11,9 @@ import { readManagedMcp, saveMcpServer } from "./config-store";
 import { saveManagedPermissions } from "./permissions";
 import {
   clearStandard,
+  planStandardPush,
   proposeStandard,
+  pushStandard,
   readStandard,
   saveStandard,
   standardChoices,
@@ -18,6 +21,7 @@ import {
   standardReport,
   standardSecretValues,
 } from "./standard";
+import { fetchGitBundle, gitRunner } from "./standard-git";
 import { deleteSkill, listAgents, listSkills, saveAgent, saveSkill } from "./store";
 
 let root: string, team: PathContext, me: PathContext;
@@ -151,4 +155,40 @@ test("a proposal is the standard with the chosen items of mine, secrets as refer
   await assert.rejects(proposeStandard(me, []));
   await clearStandard(me);
   await assert.rejects(proposeStandard(me, [{ kind: "agent", id: "mine" }]), /no standard/);
+});
+
+test("sending to the git repository pushes the standard with my picks and follows the new version (#29)", async () => {
+  const env = { ...process.env, GIT_AUTHOR_NAME: "me", GIT_AUTHOR_EMAIL: "me@example.com", GIT_COMMITTER_NAME: "me", GIT_COMMITTER_EMAIL: "me@example.com" };
+  const run = (args: string[], cwd: string) => execFileSync("git", args, { cwd, env });
+  const git = gitRunner(env);
+  const v1 = await exported();
+  const work = join(root, "work");
+  await mkdir(join(work, "kitroom"), { recursive: true });
+  run(["init", "-q", "-b", "main"], work);
+  await writeFile(join(work, "kitroom", "team.json"), JSON.stringify(v1));
+  run(["add", "."], work);
+  run(["commit", "-q", "-m", "v1"], work);
+  const remote = join(root, "remote.git");
+  run(["clone", "-q", "--bare", work, remote], root);
+  const fetched = await fetchGitBundle({ url: remote, path: "kitroom/team.json" }, git);
+  await adopt(fetched.bundle, { "mcp:github:GITHUB_TOKEN": secret });
+  await saveStandard(me, fetched.bundle, { kind: "git", url: remote, path: "kitroom/team.json", commit: fetched.commit });
+
+  await saveAgent(me, { name: "rev", description: "Reviewer", body: "Review v1, my way.", targets: ["claude"] }, "rev");
+  const { plan, bundle } = await planStandardPush(me, [{ kind: "agent", id: "rev" }, { kind: "agent", id: "mine" }]);
+  assert.equal(plan.unchanged, false);
+  assert.match(plan.after, /Review v1, my way\./);
+  assert.match(plan.after, /Only mine\./);
+  assert.doesNotMatch(plan.after + JSON.stringify(bundle), new RegExp(secret));
+  const commit = await pushStandard(me, bundle, git);
+
+  // The repository has it; this scope now follows that commit, and my items match the standard.
+  const back = await fetchGitBundle({ url: remote, path: "kitroom/team.json" }, git);
+  assert.equal(back.commit, commit);
+  assert.match(Object.values(back.bundle.files).join("\n"), /Review v1, my way\./);
+  const info = (await readStandard(me))!.info;
+  assert.equal(info.source.kind === "git" && info.source.commit, commit);
+  assert.equal((await standardReport(me))!.items.find((i) => i.kind === "agent" && i.id === "rev")?.status, "same");
+  // Sending the same again is refused as having nothing new.
+  await assert.rejects(pushStandard(me, bundle, git), /Nothing to send/);
 });

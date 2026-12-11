@@ -2,7 +2,7 @@
 // base, with your settings on top. Adopting or updating goes through the bundle
 // import; the tools change on the next "Preview & apply".
 import { useCallback, useEffect, useState } from "react";
-import type { BundleChoices, BundleImportPlan, StandardInfo, StandardReport, StandardReportItem, StandardStatus, WriteScope } from "../../../shared/api";
+import type { StandardPushPlan, BundleChoices, BundleImportPlan, StandardInfo, StandardReport, StandardReportItem, StandardStatus, WriteScope } from "../../../shared/api";
 import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 import { Badge } from "./Badges";
@@ -147,7 +147,7 @@ export function StandardDialog({
           )}
           {note && <p className="text-xs text-emerald-400">{note}</p>}
           {report && <Differences report={report} open={open} setOpen={setOpen} showSame={showSame} setShowSame={setShowSame} />}
-          {report && <Propose report={report} />}
+          {report && <Propose report={report} fromGit={info?.source.kind === "git"} onPushed={(text) => (setNote(text), void load())} />}
           <p className="text-xs text-neutral-500">{t("standard.rules")}</p>
         </div>
         <footer className="flex items-center gap-2 border-t border-neutral-800 px-5 py-3">
@@ -240,20 +240,59 @@ function Differences({
 }
 
 /** Saves a new version of the standard with some of my items in it (#32), to propose through the team's own review. */
-function Propose({ report }: { report: StandardReport }) {
+function Propose({ report, fromGit, onPushed }: { report: StandardReport; fromGit: boolean; onPushed(text: string): void }) {
   const t = useT();
   const label = (i: { kind: string; id: string }) => (SINGLE.has(i.kind) ? t(`bundle.single.${i.kind as "rule"}`) : `${t(`bundle.kind.${i.kind as "agent"}`)} · ${i.id}`);
   const options = [...report.items.filter((i) => i.status === "changed" && !i.error), ...report.own];
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [push, setPush] = useState<{ id: string; plan: StandardPushPlan } | null>(null);
   if (options.length === 0) return null;
+  const picks = () => options.filter((i) => picked.has(key(i))).map((i) => ({ kind: i.kind, id: i.id }));
+
+  async function preparePush() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await window.kitroom.planStandardPush(picks());
+      if (r.plan.unchanged) setNote({ ok: true, text: t("standard.pushNothing") });
+      else setPush(r);
+    } catch (e) {
+      setNote({ ok: false, text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendPush() {
+    if (!push) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const { commit } = await window.kitroom.pushStandard(push.id);
+      setPush(null);
+      setPicked(new Set());
+      // This section may go away after the reload (nothing left to send): the dialog shows the note.
+      onPushed(t("standard.pushed", { commit: commit.slice(0, 7) }));
+    } catch (e) {
+      // The plan is used up either way; the known git refusals get a translated message.
+      setPush(null);
+      const msg = errorText(e);
+      setNote({
+        ok: false,
+        text: /newer version than the one you follow/.test(msg) ? t("standard.pushRejected") : /does not know your name and email/.test(msg) ? t("standard.pushNoIdentity") : msg,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save() {
     setBusy(true);
     setNote(null);
     try {
-      const path = await window.kitroom.proposeStandard(options.filter((i) => picked.has(key(i))).map((i) => ({ kind: i.kind, id: i.id })));
+      const path = await window.kitroom.proposeStandard(picks());
       if (path) setNote({ ok: true, text: t("standard.proposeSaved", { path }) });
     } catch (e) {
       setNote({ ok: false, text: errorText(e) });
@@ -291,7 +330,28 @@ function Propose({ report }: { report: StandardReport }) {
         <button className="btn ml-auto" disabled={busy || picked.size === 0} onClick={save}>
           {t("standard.proposeSave")}
         </button>
+        {fromGit && (
+          <button className="btn" disabled={busy || picked.size === 0} onClick={preparePush} title={t("standard.pushTip")}>
+            {t("standard.push")}
+          </button>
+        )}
       </div>
+      {push && (
+        <div className="space-y-2 rounded border border-amber-800/60 p-3">
+          <p className="text-xs text-amber-300">
+            {t("standard.pushConfirm", { path: push.plan.path, url: push.plan.url, branch: push.plan.ref ?? t("standard.defaultBranch") })}
+          </p>
+          <DiffView before={push.plan.before} after={push.plan.after} />
+          <div className="flex justify-end gap-2">
+            <button className="btn" disabled={busy} onClick={() => setPush(null)}>
+              {t("action.cancel")}
+            </button>
+            <button className="btn-primary" disabled={busy} onClick={sendPush}>
+              {t(busy ? "standard.pushing" : "standard.pushSend")}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

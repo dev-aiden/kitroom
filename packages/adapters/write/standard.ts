@@ -24,6 +24,7 @@ import type { PathContext } from "../types";
 import { buildBundle, bundleCandidates, type BundleItemKind, type BundleItemRef, type KitroomBundle } from "./bundle";
 import { choiceKey, commitBundleImport, parseBundle, planBundleImport, type BundleChoices, type BundleImportItem } from "./bundle-import";
 import { readManagedMcp } from "./config-store";
+import { bundleAsText, pushGitBundle, sameBundle, type GitRunner } from "./standard-git";
 import { forgePaths, writeFileAtomic } from "./store";
 
 /** Where the standard came from. */
@@ -311,4 +312,57 @@ export async function proposeStandard(ctx: PathContext, picks: BundleItemRef[]):
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
+}
+
+// ---------------------------------------------------------------------------
+// sending a new version to the git repository (#29)
+
+export interface StandardPushPlan {
+  /** The standard as followed now, and the new version, as plain text for a diff. */
+  before: string;
+  after: string;
+  /** Nothing would change: no commit is made. */
+  unchanged: boolean;
+  url: string;
+  path: string;
+  ref?: string;
+}
+
+/**
+ * The new version that "send to the repository" would push: the standard with
+ * the picked items in it, made like a proposal (#32), so secrets are `${VAR}`
+ * references and nothing else from this computer gets in.
+ */
+export async function planStandardPush(ctx: PathContext, picks: BundleItemRef[]): Promise<{ plan: StandardPushPlan; bundle: KitroomBundle }> {
+  const current = await readStandard(ctx);
+  if (!current) throw new Error("This scope follows no standard.");
+  const source = current.info.source;
+  if (source.kind !== "git" || !source.commit) throw new Error("This standard does not come from a git repository.");
+  const bundle = await proposeStandard(ctx, picks);
+  return {
+    bundle,
+    plan: {
+      before: bundleAsText(current.bundle),
+      after: bundleAsText(bundle),
+      unchanged: sameBundle(bundle, current.bundle),
+      url: source.url,
+      path: source.path,
+      ...(source.ref ? { ref: source.ref } : {}),
+    },
+  };
+}
+
+/**
+ * Pushes the planned version as one commit and follows it as the standard. Refused
+ * when the repository moved on since the version this scope follows.
+ */
+export async function pushStandard(ctx: PathContext, bundle: KitroomBundle, git: GitRunner): Promise<string> {
+  const current = await readStandard(ctx);
+  if (!current || current.info.source.kind !== "git" || !current.info.source.commit) throw new Error("This standard does not come from a git repository.");
+  const source = current.info.source;
+  if (sameBundle(bundle, current.bundle)) throw new Error("Nothing to send: the repository already has these settings.");
+  const text = `${JSON.stringify(bundle, null, 2)}\n`;
+  const commit = await pushGitBundle(source, text, source.commit!, `Kitroom: update ${source.path}`, git);
+  await saveStandard(ctx, bundle, { ...source, commit });
+  return commit;
 }

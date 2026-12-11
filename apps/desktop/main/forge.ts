@@ -105,7 +105,9 @@ import {
   clearStandard,
   fetchGitBundle,
   gitRunner,
+  planStandardPush,
   proposeStandard,
+  pushStandard,
   readStandard,
   sameBundle,
   saveStandard,
@@ -273,6 +275,24 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     return saveBundleFile(bundle, "Export settings bundle");
   });
   handle(IPC.proposeStandard, async (items: unknown) => saveBundleFile(await proposeStandard(ctx(), asRefs(items)), "Save proposed standard"));
+  // Sending a new version to the standard's git repository (#29). The bundle stays here;
+  // the renderer sees the diff text (secrets are already ${VAR} references) and confirms.
+  const pushes = new Map<string, { bundle: KitroomBundle; ctx: PathContext }>();
+  handle(IPC.planStandardPush, async (items: unknown) => {
+    const c = ctx();
+    const { plan, bundle } = await planStandardPush(c, asRefs(items));
+    const id = randomUUID();
+    pushes.clear();
+    if (!plan.unchanged) pushes.set(id, { bundle, ctx: c });
+    return { id, plan };
+  });
+  handle(IPC.pushStandard, async (id: unknown) => {
+    const p = typeof id === "string" ? pushes.get(id) : undefined;
+    if (!p) throw new Error("Prepare the new version again.");
+    pushes.delete(id as string);
+    // The user's own git, identity and credential setup; Kitroom reads none of them.
+    return { commit: await pushStandard(p.ctx, p.bundle, gitRunner(await cliEnv())) };
+  });
   // Bundles opened for import, with the scope they were opened in.
   const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext; standard: boolean; source?: StandardSource }>();
   const openedBundle = (id: unknown) => {

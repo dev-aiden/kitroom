@@ -114,7 +114,10 @@ export {
 } from "./write/bundle-import";
 export {
   clearStandard,
-  proposeStandard, readStandard,
+  planStandardPush,
+  proposeStandard,
+  pushStandard,
+  readStandard,
   saveStandard,
   standardChoices,
   standardInfo,
@@ -123,12 +126,13 @@ export {
   standardSecretValues,
   type StandardInfo,
   type StandardOrigin,
+  type StandardPushPlan,
   type StandardReport,
   type StandardReportItem,
   type StandardSource,
   type StandardStatus,
 } from "./write/standard";
-export { checkGitSource, fetchGitBundle, gitRunner, sameBundle, type GitRunner, type GitStandardSource } from "./write/standard-git";
+export { checkGitSource, fetchGitBundle, gitRunner, GitPushRejected, sameBundle, type GitRunner, type GitStandardSource } from "./write/standard-git";
 export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/mcp-check";
 export { moveMcpSecretsToEnv, readSecretsEnv, secretsEnvPath, type MoveSecretsResult, type MovedSecret } from "./write/mcp-env";
 export { listImportConflicts, resolveImportConflict, type ConflictKind, type ImportConflict } from "./write/import-conflicts";

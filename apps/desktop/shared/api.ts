@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { CodexExecRule, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -183,6 +183,10 @@ export interface KitroomApi {
   checkStandardUpdate(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | { upToDate: true }>;
   /** Saves a new version of the standard with these items of mine in it (#32), for the team's own review. Null when cancelled. */
   proposeStandard(items: BundleItemRef[]): Promise<string | null>;
+  /** The new version "send to the repository" would push (git standards only); kept in the main process until sent. */
+  planStandardPush(items: BundleItemRef[]): Promise<{ id: string; plan: StandardPushPlan }>;
+  /** Pushes a planned version as one commit with the user's git, then follows it. */
+  pushStandard(id: string): Promise<{ commit: string }>;
   /** Differences between this scope and its standard (#31), or null without one. */
   standardReport(): Promise<StandardReport | null>;
   /** `kind:id` of items that came from the standard: still the same, or changed here. */
@@ -337,6 +341,8 @@ export const IPC = {
   openStandardFromGit: "forge:open-standard-git",
   checkStandardUpdate: "forge:check-standard-update",
   proposeStandard: "forge:propose-standard",
+  planStandardPush: "forge:plan-standard-push",
+  pushStandard: "forge:push-standard",
   standardReport: "forge:standard-report",
   standardOrigins: "forge:standard-origins",
   clearStandard: "forge:clear-standard",

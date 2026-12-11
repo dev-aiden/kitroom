@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { checkGitSource, fetchGitBundle, gitRunner, sameBundle } from "./standard-git";
+import { bundleAsText, checkGitSource, fetchGitBundle, gitRunner, pushGitBundle, sameBundle } from "./standard-git";
 
 let root: string, repo: string;
 const git = gitRunner(process.env);
@@ -66,4 +66,27 @@ test("refuses a missing file, a link pointing outside, and a missing branch", as
     await assert.rejects(fetchGitBundle({ url: repo, path: "kitroom/link.json" }, git), /not a Kitroom bundle/);
   }
   await assert.rejects(fetchGitBundle({ url: repo, path: "kitroom/team.json", ref: "nope" }, git), /^Error: git:/);
+});
+
+test("sends a new version as one commit, and refuses when the branch moved on", async () => {
+  const remote = join(root, "remote.git");
+  run(["clone", "-q", "--bare", repo, remote], root);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "me", GIT_AUTHOR_EMAIL: "me@example.com", GIT_COMMITTER_NAME: "me", GIT_COMMITTER_EMAIL: "me@example.com" };
+  const g = gitRunner(env);
+  const { bundle: v1, commit } = await fetchGitBundle({ url: remote, path: "kitroom/team.json" }, g);
+  const next = { ...v1, files: { "rules/root.md": "Team rules v2.\n" } };
+  const pushed = await pushGitBundle({ url: remote, path: "kitroom/team.json" }, JSON.stringify(next), commit, "Kitroom: update kitroom/team.json", g);
+  const after = await fetchGitBundle({ url: remote, path: "kitroom/team.json" }, g);
+  assert.equal(after.commit, pushed);
+  assert.equal(after.bundle.files["rules/root.md"], "Team rules v2.\n");
+  assert.equal(execFileSync("git", ["log", "-1", "--format=%an %s", "main"], { cwd: remote }).toString().trim(), "me Kitroom: update kitroom/team.json");
+  // Another computer pushed in between: the old commit is refused, nothing forced.
+  await assert.rejects(pushGitBundle({ url: remote, path: "kitroom/team.json" }, "{}", commit, "x", g), /newer version/);
+  assert.equal(execFileSync("git", ["rev-parse", "main"], { cwd: remote }).toString().trim(), pushed);
+  // A new file path is created; a tag cannot be sent to.
+  await pushGitBundle({ url: remote, path: "personal/me.json" }, "{}", pushed, "add", g);
+  run(["tag", "v1", "main"], remote);
+  const tagged = (await fetchGitBundle({ url: remote, path: "kitroom/team.json", ref: "v1" }, g)).commit;
+  await assert.rejects(pushGitBundle({ url: remote, path: "kitroom/team.json", ref: "v1" }, "{}", tagged, "x", g), /tag/);
+  assert.match(bundleAsText(next), /=== rules\/root\.md ===\nTeam rules v2\./);
 });
