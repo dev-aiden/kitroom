@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Standard from git: **From git…** in `Standard…` takes the bundle from a repository (branch or tag optional) with your own `git` and its usual sign-in, and `Check for update` fetches it again on demand. Kitroom never reads or keeps a password and fetches nothing on its own (#28).
 - Differences from the standard: `Standard…` lists each item of the standard as changed here, missing, missing some values or the same, with a side-by-side comparison (values hidden) and the items that are only yours (#31).
 - Follow a standard: `Standard…` adopts a settings bundle (for example your team's) as the base of the current scope with your own settings on top. A new version updates the items you left alone, keeps the ones you changed or removed, and only adds values to permissions, hooks and other merged settings. Agents, Skills and MCP lists mark items as **Standard** or **Changed** (#30).
 - MCP secrets in one place: `${VAR}` references are shown as written, and Codex gets them in the shape it reads from the environment (`NAME=${NAME}` env → `env_vars`, alongside the existing `bearer_token_env_var` / `env_http_headers` for headers). `Move secrets to one place` moves a server's env and header values to `~/.kitroom/secrets.env` (user-only) and writes references instead; load that file from your shell profile. Kitroom's terminal passes the values to the CLIs it starts. Codex notes now also cover env references under another name, and `${VAR}` in arguments or the URL (#40).

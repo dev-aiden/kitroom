@@ -27,7 +27,7 @@ import { readManagedMcp } from "./config-store";
 import { forgePaths, writeFileAtomic } from "./store";
 
 /** Where the standard came from. */
-export type StandardSource = { kind: "file" } | { kind: "git"; url: string; path: string; ref?: string };
+export type StandardSource = { kind: "file" } | { kind: "git"; url: string; path: string; ref?: string; commit?: string };
 
 export interface StandardInfo {
   name: string;
@@ -71,7 +71,13 @@ const standardFile = (ctx: PathContext) => join(forgePaths(ctx).scopeRoot, "stan
 
 function asSource(v: unknown): StandardSource {
   if (isObject(v) && v.kind === "git" && typeof v.url === "string" && typeof v.path === "string") {
-    return { kind: "git", url: v.url, path: v.path, ...(typeof v.ref === "string" && v.ref ? { ref: v.ref } : {}) };
+    return {
+      kind: "git",
+      url: v.url,
+      path: v.path,
+      ...(typeof v.ref === "string" && v.ref ? { ref: v.ref } : {}),
+      ...(typeof v.commit === "string" && /^[0-9a-f]{7,64}$/.test(v.commit) ? { commit: v.commit } : {}),
+    };
   }
   return { kind: "file" };
 }

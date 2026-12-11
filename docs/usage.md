@@ -219,7 +219,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 
 ### Follow a standard (team base + your own settings)
 
-`Standard…` on the **Apply to** bar lets the current scope follow a bundle as its base, such as the one your team shares on its wiki or git, while your own settings stay on top. Kitroom does not fetch or enforce anything: you choose the file, and choose it again when there is a new version.
+`Standard…` on the **Apply to** bar lets the current scope follow a bundle as its base, such as the one your team shares on its wiki or git, while your own settings stay on top. Kitroom does not enforce anything: you choose the file, and choose it again when there is a new version, or point it at a git repository and check for a new version yourself.
 
 1. `Choose bundle file…` (or `Update from file…` later) opens the bundle in the import dialog, titled **Follow … as your standard**, with the choices already made:
    - an item you do not have is added; an item the previous version had and you removed stays removed;
@@ -229,6 +229,8 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 3. `Preview & apply` writes the result to your tools, as for any import.
 
 `Standard…` also shows **Differences from the standard** for the current scope, on this computer only: each item of the standard is **Changed here**, **Not here**, **Missing values** (permissions, hooks and other merged settings lacking some of the standard's values) or **Same**, with `Compare` to see your version against the standard's (secret values hidden), and the items that are only yours. To take the standard's version of an item, choose the file again with `Update from file…` and tick its replace option.
+
+**From git…** takes the bundle file from a git repository instead: the repository (`https://…`, `ssh://…`, `git@host:team/repo.git` or a folder on this computer), the bundle file's path in it, and a branch or tag if not the default. Kitroom runs your own `git` to fetch that one file and deletes the copy; signing in to the repository is your usual git setup (credential helper, SSH key), and Kitroom never reads or keeps a password. Leave the user name and password out of the address. The standard then remembers the repository, and `Check for update` fetches it again: either "up to date" or the import dialog for the new version, with the same choices as above. Nothing is fetched until you press a button.
 
 The Agents, Skills and MCP lists then mark items from the standard: **Standard** (as the standard has it) or **Changed** (you changed it here). `Stop following` keeps every item as it is and only removes the marks. The standard is kept under `~/.kitroom` (user-only). Nothing is deleted when a new version drops an item.
 

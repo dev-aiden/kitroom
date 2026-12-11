@@ -126,6 +126,7 @@ export {
   type StandardSource,
   type StandardStatus,
 } from "./write/standard";
+export { checkGitSource, fetchGitBundle, gitRunner, sameBundle, type GitRunner, type GitStandardSource } from "./write/standard-git";
 export { checkMcpServers, type McpProblem, type McpProblemKind } from "./write/mcp-check";
 export { moveMcpSecretsToEnv, readSecretsEnv, secretsEnvPath, type MoveSecretsResult, type MovedSecret } from "./write/mcp-env";
 export { listImportConflicts, resolveImportConflict, type ConflictKind, type ImportConflict } from "./write/import-conflicts";

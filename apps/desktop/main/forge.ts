@@ -92,6 +92,10 @@ import {
   type ChangeSet,
   type ClaudeCliRunner,
   clearStandard,
+  fetchGitBundle,
+  gitRunner,
+  readStandard,
+  sameBundle,
   saveStandard,
   standardChoices,
   standardInfo,
@@ -99,6 +103,7 @@ import {
   standardReport,
   standardSecretValues,
   type PathContext,
+  type StandardSource,
   type PipelineRunners,
   type WorkerRunner,
 } from "@kitroom/adapters";
@@ -249,7 +254,7 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     return result.filePath;
   });
   // Bundles opened for import, with the scope they were opened in.
-  const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext; standard: boolean }>();
+  const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext; standard: boolean; source?: StandardSource }>();
   const openedBundle = (id: unknown) => {
     const o = typeof id === "string" ? opened.get(id) : undefined;
     if (!o) throw new Error("Open the bundle again.");
@@ -290,6 +295,34 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const choices = await standardChoices(o.ctx, o.bundle);
     return { id: o.id, choices, plan: await planBundleImport(o.ctx, o.bundle, choices) };
   });
+  /** Keeps a bundle from git for the standard import dialog. */
+  const openFromGit = async (c: PathContext, source: { url: string; path: string; ref?: string }) => {
+    // The user's own git and credential setup; Kitroom reads neither.
+    const { bundle, commit } = await fetchGitBundle(source, gitRunner(await cliEnv()));
+    const id = randomUUID();
+    opened.clear();
+    const src: StandardSource = { kind: "git", url: source.url.trim(), path: source.path.trim().replace(/^\.\//, ""), ...(source.ref?.trim() ? { ref: source.ref.trim() } : {}), commit };
+    opened.set(id, { bundle, ctx: c, standard: true, source: src });
+    const choices = await standardChoices(c, bundle);
+    return { bundle, value: { id, choices, plan: await planBundleImport(c, bundle, choices) } };
+  };
+  handle(IPC.openStandardFromGit, async (source: unknown) => {
+    const v = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;
+    const str = (x: unknown) => (typeof x === "string" ? x : "");
+    return (await openFromGit(ctx(), { url: str(v.url), path: str(v.path), ref: str(v.ref) })).value;
+  });
+  handle(IPC.checkStandardUpdate, async () => {
+    const c = ctx();
+    const current = await readStandard(c);
+    if (!current || current.info.source.kind !== "git") throw new Error("This standard does not come from a git repository.");
+    const { url, path, ref } = current.info.source;
+    const { bundle, value } = await openFromGit(c, { url, path, ref });
+    if (sameBundle(bundle, current.bundle)) {
+      opened.delete(value.id);
+      return { upToDate: true as const };
+    }
+    return value;
+  });
   handle(IPC.standardInfo, () => standardInfo(ctx()));
   handle(IPC.standardReport, () => standardReport(ctx()));
   handle(IPC.standardOrigins, () => standardOrigins(ctx()));
@@ -305,7 +338,7 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     // Following a standard: values typed for its ${VAR} references earlier stay (main process only).
     const kept = o.standard ? await standardSecretValues(o.ctx, o.bundle) : {};
     const result = await commitBundleImport(o.ctx, o.bundle, asChoices(choices), { ...kept, ...values }, String(token));
-    if (o.standard) await saveStandard(o.ctx, o.bundle, { kind: "file" });
+    if (o.standard) await saveStandard(o.ctx, o.bundle, o.source ?? { kind: "file" });
     opened.delete(String(id));
     return result;
   });

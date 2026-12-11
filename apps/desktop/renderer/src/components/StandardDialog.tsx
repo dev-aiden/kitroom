@@ -2,7 +2,7 @@
 // base, with your settings on top. Adopting or updating goes through the bundle
 // import; the tools change on the next "Preview & apply".
 import { useCallback, useEffect, useState } from "react";
-import type { StandardInfo, StandardReport, StandardReportItem, StandardStatus, WriteScope } from "../../../shared/api";
+import type { BundleChoices, BundleImportPlan, StandardInfo, StandardReport, StandardReportItem, StandardStatus, WriteScope } from "../../../shared/api";
 import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 import { Badge } from "./Badges";
@@ -23,11 +23,14 @@ export function StandardDialog({
   scope,
   onClose,
   onChoose,
+  onOpened,
 }: {
   scope: WriteScope;
   onClose(changed: boolean): void;
   /** Opens a bundle file to adopt as (or update) the standard. */
   onChoose(): void;
+  /** A bundle fetched from git (#28), ready for the import dialog. */
+  onOpened(opened: { id: string; plan: BundleImportPlan; choices: BundleChoices }): void;
 }) {
   const t = useT();
   const lang = useLang();
@@ -37,6 +40,8 @@ export function StandardDialog({
   const [showSame, setShowSame] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [git, setGit] = useState<{ url: string; path: string; ref: string } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const i = await window.kitroom.standardInfo();
@@ -54,6 +59,35 @@ export function StandardDialog({
     try {
       await window.kitroom.clearStandard();
       onClose(true);
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  }
+
+  /** Runs the user's own git; nothing else leaves the computer. */
+  async function fromGit() {
+    if (!git) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onOpened(await window.kitroom.openStandardFromGit(git));
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  }
+
+  async function checkUpdate() {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      const r = await window.kitroom.checkStandardUpdate();
+      if ("upToDate" in r) {
+        setNote(t("standard.upToDate"));
+        setBusy(false);
+      } else onOpened(r);
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -84,11 +118,55 @@ export function StandardDialog({
               </button>
             </div>
           )}
+          {git && (
+            <div className="space-y-2 rounded border border-neutral-800 p-3">
+              <label className="block text-xs text-neutral-400">
+                {t("standard.gitUrl")}
+                <input className="input mt-1 w-full" value={git.url} placeholder="https://github.com/team/settings.git" onChange={(e) => setGit({ ...git, url: e.target.value })} />
+              </label>
+              <div className="flex gap-2">
+                <label className="block flex-1 text-xs text-neutral-400">
+                  {t("standard.gitPath")}
+                  <input className="input mt-1 w-full" value={git.path} placeholder="kitroom-standard.json" onChange={(e) => setGit({ ...git, path: e.target.value })} />
+                </label>
+                <label className="block w-40 text-xs text-neutral-400">
+                  {t("standard.gitRef")}
+                  <input className="input mt-1 w-full" value={git.ref} placeholder="main" onChange={(e) => setGit({ ...git, ref: e.target.value })} />
+                </label>
+              </div>
+              <p className="text-xs text-neutral-500">{t("standard.gitHint")}</p>
+              <div className="flex justify-end gap-2">
+                <button className="btn" disabled={busy} onClick={() => setGit(null)}>
+                  {t("action.cancel")}
+                </button>
+                <button className="btn-primary" disabled={busy || !git.url.trim() || !git.path.trim()} onClick={fromGit}>
+                  {t(busy ? "standard.gitFetching" : "standard.gitFetch")}
+                </button>
+              </div>
+            </div>
+          )}
+          {note && <p className="text-xs text-emerald-400">{note}</p>}
           {report && <Differences report={report} open={open} setOpen={setOpen} showSame={showSame} setShowSame={setShowSame} />}
           <p className="text-xs text-neutral-500">{t("standard.rules")}</p>
         </div>
         <footer className="flex items-center gap-2 border-t border-neutral-800 px-5 py-3">
           {error ? <span className="mr-auto text-xs text-red-400">{error}</span> : <span className="mr-auto" />}
+          {info?.source.kind === "git" && (
+            <button className="btn" disabled={busy} onClick={checkUpdate}>
+              {t(busy ? "standard.gitFetching" : "standard.checkUpdate")}
+            </button>
+          )}
+          {!git && (
+            <button
+              className="btn"
+              disabled={busy || info === undefined}
+              onClick={() =>
+                setGit(info?.source.kind === "git" ? { url: info.source.url, path: info.source.path, ref: info.source.ref ?? "" } : { url: "", path: "", ref: "" })
+              }
+            >
+              {t("standard.fromGitButton")}
+            </button>
+          )}
           <button className="btn" disabled={busy || info === undefined} onClick={onChoose}>
             {t(info ? "standard.updateFile" : "standard.chooseFile")}
           </button>

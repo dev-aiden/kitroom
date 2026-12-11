@@ -175,6 +175,10 @@ export interface KitroomApi {
    * that keep the user's own settings on top. Import it with `importBundle`. Null if cancelled.
    */
   openStandard(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | null>;
+  /** Gets the standard's bundle file from a git repository (#28) with the user's own git, and plans adopting it. */
+  openStandardFromGit(source: { url: string; path: string; ref?: string }): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices }>;
+  /** Fetches the standard's repository again: a plan when the bundle changed, else `upToDate`. */
+  checkStandardUpdate(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | { upToDate: true }>;
   /** Differences between this scope and its standard (#31), or null without one. */
   standardReport(): Promise<StandardReport | null>;
   /** `kind:id` of items that came from the standard: still the same, or changed here. */
@@ -308,6 +312,8 @@ export const IPC = {
   importBundle: "forge:import-bundle",
   standardInfo: "forge:standard-info",
   openStandard: "forge:open-standard",
+  openStandardFromGit: "forge:open-standard-git",
+  checkStandardUpdate: "forge:check-standard-update",
   standardReport: "forge:standard-report",
   standardOrigins: "forge:standard-origins",
   clearStandard: "forge:clear-standard",

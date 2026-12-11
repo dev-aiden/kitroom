@@ -378,6 +378,10 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
         <StandardDialog
           scope={scope}
           onChoose={openStandard}
+          onOpened={(opened) => {
+            setStandard(false);
+            setImporting({ ...opened, standard: true });
+          }}
           onClose={(changed) => {
             setStandard(false);
             if (changed) {
