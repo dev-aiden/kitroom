@@ -38,6 +38,7 @@ import { readManagedMcp, readManagedRule, toRulesyncEntry } from "./config-store
 import { codexRulesyncEntry } from "./mcp-env";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
+import { readCodexGeneral, setCodexModel } from "./codex-general";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
 import { maskClaudeDef, maskerFor } from "./display";
@@ -345,7 +346,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
@@ -355,6 +356,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     readStoredGeneral(ctx),
     readStoredOutputStyles(ctx),
     readStoredKeybindings(ctx),
+    readCodexGeneral(ctx),
   ]);
 
   const features: string[] = [];
@@ -509,6 +511,33 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
           unmanagedOverwrite: before !== null && before !== after && state.managed[path] !== sha256(before),
           merged: false,
         });
+      }
+    }
+
+    // Codex config.toml: only the top-level `model` line changes, on top of
+    // rulesync's MCP output when there is one (see codex-general.ts).
+    if (codexGeneral) {
+      const path = codex.config;
+      assertWritable(ctx, path);
+      const existing = changes.find((c) => c.path === path);
+      if (existing) {
+        existing.after = setCodexModel(existing.after, codexGeneral.model);
+        existing.action = existing.before === null ? "create" : existing.before === existing.after ? "unchanged" : "modify";
+      } else {
+        const before = await readOrNull(path);
+        const after = setCodexModel(before, codexGeneral.model);
+        if (before !== null || after !== "") {
+          produced.add(path);
+          changes.push({
+            path,
+            action: before === null ? "create" : before === after ? "unchanged" : "modify",
+            before,
+            after,
+            beforeHash: before === null ? null : sha256(before),
+            unmanagedOverwrite: false,
+            merged: true,
+          });
+        }
       }
     }
 

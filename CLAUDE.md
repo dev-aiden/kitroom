@@ -50,6 +50,7 @@
 | 출력 스타일 | `~/.claude/output-styles/*.md` | `.claude/output-styles/*.md` |
 | 단축키 | `~/.claude/keybindings.json` (Claude Code만) | 없음 (Claude Code가 전역만 읽음) |
 | 일반 설정 | `~/.claude/settings.json`의 model·effortLevel·outputStyle·env·statusLine·permissions.defaultMode·additionalDirectories | `.claude/settings.json` |
+| Codex 기본 모델 | `~/.codex/config.toml`의 최상위 `model` | `.codex/config.toml` |
 | MCP | Claude: 공식 CLI `claude mcp add-json - -s user`/`remove` (`~/.claude.json` 직접 쓰기 금지), Codex: `config.toml`의 MCP 부분만 | `.mcp.json`(파일로 직접), `.codex/config.toml` |
 
 - claude.ai 동기화 스킬(`~/.claude/skills/synced`)은 쓰기 금지, 이름 `synced` 예약
@@ -130,6 +131,12 @@
 - 서브에이전트 기본 모델(#17)은 settings.json 키가 없어 `env.CLAUDE_CODE_SUBAGENT_MODEL`로 쓴다(공식 문서). 화면은 별도 칸으로 보여 주고 env 목록에서는 뺀다. 에이전트의 `model`이 우선
 - 값이 비면 키를 지운다. 단 파일에 Kitroom이 읽지 않는 모양(예: 문자열이 아닌 env 값)으로 있으면 지우지 않는다
 - `auto`·`bypassPermissions`는 프로젝트 설정에서 무시되므로 프로젝트에서 저장 거부. 미리보기 경고: `permission-mode`(bypassPermissions·dontAsk), `project-settings-env`(프로젝트에 값이 그대로 들어가는 env)
+
+### Codex 기본 모델 (`write/codex-general.ts`, #17)
+- 원본 `source/codex-settings.json`(`{ model }`). config.toml은 사용자·MCP 출력과 함께 쓰는 파일이라 텍스트로 `model = …` 한 줄만 바꾸고/더하고/지운다(첫 표 머리글 앞, 여러 줄 문자열 안은 건너뜀). 결과를 다시 파싱해 "원래 값에서 model만 바뀐 것"과 같지 않으면 거부. 같은 줄의 주석은 사라질 수 있음
+- rulesync MCP 출력이 있으면 그 위에 적용. 값이 비면 키를 지운다. 관리 중단해도 파일은 남는다
+- drift: 관리 중일 때만 config.toml 지문에 `model`을 넣는다. 이전 모양(MCP만)으로 기록된 지문도 받아들여 업그레이드 후 잘못된 알림이 없게 한다. "이 내용 유지"는 지원하지 않음(MCP와 같은 파일)
+- 화면은 "Codex 설정" 탭(Codex가 감지될 때만). 설정 묶음에는 아직 넣지 않음(프로필은 `source/` 통째 복사라 포함)
 
 ### Claude Code 출력 스타일 (`write/claude-output-styles.ts`) — rulesync를 쓰지 않음
 - rulesync(43.x)에는 Claude Code 출력 스타일이 없다. 파일 형식이 Claude 것 그대로라 변환도 필요 없다 (#24)

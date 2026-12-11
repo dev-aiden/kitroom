@@ -1,6 +1,6 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
 import type { StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
 export type { StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
@@ -205,6 +205,12 @@ export interface KitroomApi {
   importClaudeGeneral(): Promise<ManagedClaudeSettings>;
   unmanageClaudeGeneral(): Promise<void>;
 
+  /** Codex config.toml top-level values managed by Kitroom (the default model), or null if not managed. */
+  getCodexGeneral(): Promise<ManagedCodexSettings | null>;
+  saveCodexGeneral(settings: ManagedCodexSettings): Promise<ManagedCodexSettings>;
+  importCodexGeneral(): Promise<ManagedCodexSettings>;
+  unmanageCodexGeneral(): Promise<void>;
+
   /** Claude Code output styles managed by Kitroom, or null if not managed. */
   getOutputStyles(): Promise<ManagedOutputStyle[] | null>;
   /** `previousId` renames a style. Extra frontmatter is kept from the stored file. */
@@ -317,6 +323,10 @@ export const IPC = {
   saveClaudeGeneral: "forge:save-claude-general",
   importClaudeGeneral: "forge:import-claude-general",
   unmanageClaudeGeneral: "forge:unmanage-claude-general",
+  getCodexGeneral: "forge:get-codex-general",
+  saveCodexGeneral: "forge:save-codex-general",
+  importCodexGeneral: "forge:import-codex-general",
+  unmanageCodexGeneral: "forge:unmanage-codex-general",
   getOutputStyles: "forge:get-output-styles",
   saveOutputStyle: "forge:save-output-style",
   deleteOutputStyle: "forge:delete-output-style",
