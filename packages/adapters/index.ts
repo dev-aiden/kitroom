@@ -112,7 +112,7 @@ export {
 } from "./write/bundle-import";
 export {
   clearStandard,
-  readStandard,
+  proposeStandard, readStandard,
   saveStandard,
   standardChoices,
   standardInfo,

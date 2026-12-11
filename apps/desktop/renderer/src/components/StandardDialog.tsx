@@ -147,6 +147,7 @@ export function StandardDialog({
           )}
           {note && <p className="text-xs text-emerald-400">{note}</p>}
           {report && <Differences report={report} open={open} setOpen={setOpen} showSame={showSame} setShowSame={setShowSame} />}
+          {report && <Propose report={report} />}
           <p className="text-xs text-neutral-500">{t("standard.rules")}</p>
         </div>
         <footer className="flex items-center gap-2 border-t border-neutral-800 px-5 py-3">
@@ -234,6 +235,63 @@ function Differences({
       )}
       {report.own.length > 0 && <p className="text-xs text-neutral-500">{t("standard.ownList", { list: report.own.map(label).join(", ") })}</p>}
       <p className="text-xs text-neutral-500">{t("standard.diffHint")}</p>
+    </div>
+  );
+}
+
+/** Saves a new version of the standard with some of my items in it (#32), to propose through the team's own review. */
+function Propose({ report }: { report: StandardReport }) {
+  const t = useT();
+  const label = (i: { kind: string; id: string }) => (SINGLE.has(i.kind) ? t(`bundle.single.${i.kind as "rule"}`) : `${t(`bundle.kind.${i.kind as "agent"}`)} · ${i.id}`);
+  const options = [...report.items.filter((i) => i.status === "changed" && !i.error), ...report.own];
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  if (options.length === 0) return null;
+
+  async function save() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const path = await window.kitroom.proposeStandard(options.filter((i) => picked.has(key(i))).map((i) => ({ kind: i.kind, id: i.id })));
+      if (path) setNote({ ok: true, text: t("standard.proposeSaved", { path }) });
+    } catch (e) {
+      setNote({ ok: false, text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">{t("standard.proposeTitle")}</h3>
+      <p className="text-xs text-neutral-400">{t("standard.proposeIntro")}</p>
+      <ul className="divide-y divide-neutral-800 rounded border border-neutral-800">
+        {options.map((i) => (
+          <li key={key(i)} className="px-3 py-1.5 text-xs">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={picked.has(key(i))}
+                onChange={(e) => {
+                  const next = new Set(picked);
+                  if (e.target.checked) next.add(key(i));
+                  else next.delete(key(i));
+                  setPicked(next);
+                }}
+              />
+              <span className="min-w-0 truncate text-neutral-200">{label(i)}</span>
+              <span className="text-neutral-500">{"status" in i ? t("standard.proposeReplace") : t("standard.proposeAdd")}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center gap-2">
+        {note && <span className={`min-w-0 flex-1 truncate text-xs ${note.ok ? "text-emerald-400" : "text-red-400"}`}>{note.text}</span>}
+        <button className="btn ml-auto" disabled={busy || picked.size === 0} onClick={save}>
+          {t("standard.proposeSave")}
+        </button>
+      </div>
     </div>
   );
 }

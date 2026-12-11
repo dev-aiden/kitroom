@@ -63,6 +63,7 @@ const api: KitroomApi = {
   openStandard: () => ipcRenderer.invoke(IPC.openStandard),
   openStandardFromGit: (source) => ipcRenderer.invoke(IPC.openStandardFromGit, source),
   checkStandardUpdate: () => ipcRenderer.invoke(IPC.checkStandardUpdate),
+  proposeStandard: (items) => ipcRenderer.invoke(IPC.proposeStandard, items),
   standardReport: () => ipcRenderer.invoke(IPC.standardReport),
   standardOrigins: () => ipcRenderer.invoke(IPC.standardOrigins),
   clearStandard: () => ipcRenderer.invoke(IPC.clearStandard),

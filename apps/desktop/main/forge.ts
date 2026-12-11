@@ -95,6 +95,7 @@ import {
   clearStandard,
   fetchGitBundle,
   gitRunner,
+  proposeStandard,
   readStandard,
   sameBundle,
   saveStandard,
@@ -234,17 +235,15 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.deleteMcp, (name: string) => deleteMcpServer(ctx(), name));
   handle(IPC.importMcp, () => importMcp(ctx()));
   handle(IPC.bundleCandidates, () => bundleCandidates(ctx()));
-  handle(IPC.exportBundle, async (items: unknown, meta: unknown) => {
+  const asRefs = (items: unknown): BundleItemRef[] => {
     if (!Array.isArray(items)) throw new Error("bad items");
-    const refs = items.filter((x): x is BundleItemRef => Boolean(x) && typeof x === "object" && typeof (x as BundleItemRef).kind === "string" && typeof (x as BundleItemRef).id === "string");
-    const m = meta && typeof meta === "object" ? (meta as { name?: unknown; description?: unknown }) : {};
-    const bundle = await buildBundle(ctx(), refs, {
-      name: typeof m.name === "string" ? m.name.slice(0, 200) : "",
-      description: typeof m.description === "string" ? m.description.slice(0, 2000) : undefined,
-    });
+    return items.filter((x): x is BundleItemRef => Boolean(x) && typeof x === "object" && typeof (x as BundleItemRef).kind === "string" && typeof (x as BundleItemRef).id === "string");
+  };
+  /** Saves a bundle where the user picks, in the main process only. */
+  const saveBundleFile = async (bundle: KitroomBundle, title: string) => {
     const slug = bundle.name.replace(/[^A-Za-z0-9가-힣_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "kitroom-settings";
     const options = {
-      title: "Export settings bundle",
+      title,
       defaultPath: join(app.getPath("downloads"), `${slug}.kitroom.json`),
       filters: [{ name: "Kitroom bundle", extensions: ["json"] }],
     };
@@ -253,7 +252,17 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     if (result.canceled || !result.filePath) return null;
     await writeFile(result.filePath, `${JSON.stringify(bundle, null, 2)}\n`);
     return result.filePath;
+  };
+  handle(IPC.exportBundle, async (items: unknown, meta: unknown) => {
+    const refs = asRefs(items);
+    const m = meta && typeof meta === "object" ? (meta as { name?: unknown; description?: unknown }) : {};
+    const bundle = await buildBundle(ctx(), refs, {
+      name: typeof m.name === "string" ? m.name.slice(0, 200) : "",
+      description: typeof m.description === "string" ? m.description.slice(0, 2000) : undefined,
+    });
+    return saveBundleFile(bundle, "Export settings bundle");
   });
+  handle(IPC.proposeStandard, async (items: unknown) => saveBundleFile(await proposeStandard(ctx(), asRefs(items)), "Save proposed standard"));
   // Bundles opened for import, with the scope they were opened in.
   const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext; standard: boolean; source?: StandardSource }>();
   const openedBundle = (id: unknown) => {

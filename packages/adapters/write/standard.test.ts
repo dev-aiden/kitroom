@@ -10,6 +10,7 @@ import { readManagedMcp, saveMcpServer } from "./config-store";
 import { saveManagedPermissions } from "./permissions";
 import {
   clearStandard,
+  proposeStandard,
   readStandard,
   saveStandard,
   standardChoices,
@@ -123,4 +124,31 @@ test("a new version updates what the user left alone and keeps what they changed
   assert.equal(await readStandard(me), null);
   assert.equal(await standardReport(me), null);
   assert.equal(await body(me, "rev"), "Review v2.");
+});
+
+test("a proposal is the standard with the chosen items of mine, secrets as references", async () => {
+  await adopt(await exported(), { "mcp:github:GITHUB_TOKEN": secret });
+  const rev = (await listAgents(me)).find((a) => a.name === "rev")!;
+  await saveAgent(me, { ...rev, body: "Review v1, plus mine." }, "rev");
+  await saveAgent(me, { name: "private", description: "Not proposed", body: "Keep.", targets: ["claude"] });
+
+  const proposal = parseBundle(JSON.stringify(await proposeStandard(me, [{ kind: "agent", id: "rev" }, { kind: "agent", id: "mine" }])));
+  assert.equal(proposal.name, "Team standard");
+  // Read the proposal the way a teammate would.
+  const other: PathContext = { home: join(root, "other"), project: "", env: {} };
+  const first = await planBundleImport(other, proposal, {});
+  assert.deepEqual(first.items.map((i) => `${i.kind}:${i.id}`).sort(), ["agent:mine", "agent:rev", "agent:tester", "mcp:github", "permissions:permissions", "skill:lint"]);
+  const all = Object.fromEntries(first.items.map((i) => [choiceKey(i), { include: true, overwrite: true }]));
+  await commitBundleImport(other, proposal, all, {}, (await planBundleImport(other, proposal, all)).token);
+  assert.equal(await body(other, "rev"), "Review v1, plus mine.");
+  assert.equal(await body(other, "tester"), "Test v1.");
+  assert.equal(await body(other, "mine"), "Only mine.");
+  assert.equal(await body(other, "private"), undefined);
+  const text = JSON.stringify(proposal);
+  assert.ok(!text.includes(secret) && !text.includes("TEAM_VALUE"));
+  assert.ok(text.includes("${GITHUB_TOKEN}"));
+
+  await assert.rejects(proposeStandard(me, []));
+  await clearStandard(me);
+  await assert.rejects(proposeStandard(me, [{ kind: "agent", id: "mine" }]), /no standard/);
 });

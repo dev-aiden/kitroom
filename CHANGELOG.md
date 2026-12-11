@@ -5,6 +5,7 @@
 ## [0.5.0]
 
 ### Added
+- **Propose to the standard** in `Standard…`: tick items you changed or only you have, and save the standard as a new version with them in it (secrets as `${VAR}` references), to propose through your team's review such as a pull request (#32).
 - **Usage…** on the Apply to bar: how often Claude Code and Codex used each MCP server and skill in the last 7, 30 or 90 days, counted on request from their session logs on this computer (names, counts and dates only), with Kitroom's unused items marked (#46).
 - Docs: how to keep your own computers in sync with a private repository followed as your standard (#29), and review notes for Codex permissions and hooks, an approval flow, usage counts and side-by-side runs (`docs/ko/subissues-review.md`; #49, #50, #32, #46, #47, #48).
 - Standard from git: **From git…** in `Standard…` takes the bundle from a repository (branch or tag optional) with your own `git` and its usual sign-in, and `Check for update` fetches it again on demand. Kitroom never reads or keeps a password and fetches nothing on its own (#28).

@@ -21,8 +21,8 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { PathContext } from "../types";
-import { bundleCandidates, type BundleItemKind, type BundleItemRef, type KitroomBundle } from "./bundle";
-import { choiceKey, parseBundle, planBundleImport, type BundleChoices, type BundleImportItem } from "./bundle-import";
+import { buildBundle, bundleCandidates, type BundleItemKind, type BundleItemRef, type KitroomBundle } from "./bundle";
+import { choiceKey, commitBundleImport, parseBundle, planBundleImport, type BundleChoices, type BundleImportItem } from "./bundle-import";
 import { readManagedMcp } from "./config-store";
 import { forgePaths, writeFileAtomic } from "./store";
 
@@ -272,4 +272,43 @@ export async function standardSecretValues(ctx: PathContext, bundle: KitroomBund
     for (const [v, value] of Object.entries(values)) out[`mcp:${s.name}:${v}`] = value;
   }
   return out;
+}
+
+/**
+ * A new version of the standard with some of this scope's items in it (#32):
+ * the standard's bundle, with the chosen items added or replacing the
+ * standard's. Made in a throwaway Kitroom home with an empty home and project,
+ * so nothing from the tools' files gets in; secrets stay `${VAR}` references.
+ * The user proposes it with the team's own review (for example a pull request
+ * that replaces the bundle file); Kitroom sends nothing.
+ */
+export async function proposeStandard(ctx: PathContext, picks: BundleItemRef[]): Promise<KitroomBundle> {
+  const current = await readStandard(ctx);
+  if (!current) throw new Error("This scope follows no standard.");
+  if (picks.length === 0) throw new Error("Choose at least one item.");
+  const mine = await buildBundle(ctx, picks, { name: current.bundle.name, description: current.bundle.description });
+  const { mkdtemp, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const tmp = await mkdtemp(join(tmpdir(), "kitroom-proposal-"));
+  try {
+    const home = join(tmp, "home");
+    await mkdir(home, { recursive: true });
+    const project = ctx.project ? join(tmp, "project") : "";
+    if (project) await mkdir(project, { recursive: true });
+    const sctx: PathContext = { home, project, env: { KITROOM_HOME: join(tmp, "kitroom") } };
+    const source = forgePaths(sctx).source;
+    for (const [path, content] of Object.entries(current.bundle.files)) {
+      await mkdir(dirname(join(source, path)), { recursive: true });
+      await writeFile(join(source, path), content);
+    }
+    const first = await planBundleImport(sctx, mine, {});
+    const all: BundleChoices = Object.fromEntries(first.items.map((i) => [choiceKey(i), { include: true, overwrite: true }]));
+    const plan = await planBundleImport(sctx, mine, all);
+    await commitBundleImport(sctx, mine, all, {}, plan.token);
+    // The throwaway home holds only the standard and the picks: export all of it.
+    const refs = (await bundleCandidates(sctx)).map((c) => ({ kind: c.kind, id: c.id }));
+    return await buildBundle(sctx, refs, { name: current.bundle.name, description: current.bundle.description });
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 }

@@ -181,6 +181,8 @@ export interface KitroomApi {
   openStandardFromGit(source: { url: string; path: string; ref?: string }): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices }>;
   /** Fetches the standard's repository again: a plan when the bundle changed, else `upToDate`. */
   checkStandardUpdate(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | { upToDate: true }>;
+  /** Saves a new version of the standard with these items of mine in it (#32), for the team's own review. Null when cancelled. */
+  proposeStandard(items: BundleItemRef[]): Promise<string | null>;
   /** Differences between this scope and its standard (#31), or null without one. */
   standardReport(): Promise<StandardReport | null>;
   /** `kind:id` of items that came from the standard: still the same, or changed here. */
@@ -317,6 +319,7 @@ export const IPC = {
   openStandard: "forge:open-standard",
   openStandardFromGit: "forge:open-standard-git",
   checkStandardUpdate: "forge:check-standard-update",
+  proposeStandard: "forge:propose-standard",
   standardReport: "forge:standard-report",
   standardOrigins: "forge:standard-origins",
   clearStandard: "forge:clear-standard",

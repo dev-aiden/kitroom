@@ -95,6 +95,7 @@
 - 겹치기 규칙(`standardChoices`): 이전 표준과 비교해 그대로인 통째 항목만 `overwrite`, 이전 표준에 있었는데 지금 없는 항목은 `include: false`, 합치는 종류는 항상 내 값 우선(새 값만 더함). 새 버전에서 빠진 항목은 지우지 않는다
 - 비교(`compare`)는 `planBundleImport`를 전부 `overwrite`로 돌려 상태를 얻는다(new→missing, adds→partial, conflict→changed). MCP는 표준의 `${VAR}` 자리를 값으로 채운 것도 같다고 본다(`fills`). 새 버전을 따를 때 그 값은 메인 프로세스가 가져오기에 넘긴다(`standardSecretValues`, 렌더러로 가지 않음)
 - 목록 표시는 `standardOrigins`(같음·partial → 표준, changed → 고침)
+- 제안(`proposeStandard`, #32): 빈 홈·빈 프로젝트·임시 `KITROOM_HOME`에 표준 원본을 풀고 고른 항목의 묶음을 전부 덮어쓰기로 가져온 뒤 그 홈 전체를 묶음으로 만든다. 도구 파일·다른 내 설정은 들어가지 않고 비밀값은 `${VAR}`. 승인은 팀의 PR 리뷰 등 기존 도구로 — Kitroom은 보내지 않는다
 - git 출처(`write/standard-git.ts`, #28): 사용자의 `git` CLI로 얕은 clone(`--depth 1`, submodule·태그 없음, `protocol.ext` 금지, 심볼릭 링크 끔)을 임시 폴더에 받아 파일 하나만 읽고 지운다. 저장소 밖을 가리키는 링크·20MB 초과 거부. 인증은 사용자의 git 설정 그대로이고 `GIT_TERMINAL_PROMPT=0`(입력 창 없음), https 주소의 사용자 정보는 거부. `source`에 url·path·ref·commit을 남기고, "새 버전 확인"은 `sameBundle`로 같으면 "최신"
 
 ### 명령 → 스킬 옮기기 (`write/commands.ts`)
