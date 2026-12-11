@@ -89,6 +89,12 @@
 - 커밋은 같은 스테이징을 비밀값을 채워 다시 하고, 고른 항목의 파일만 실제 원본에 복사한다(빠진 종류는 첫 가져오기도 남지 않음). 계획 때의 원본 지문(`token`)과 다르면 거부. 도구 파일은 바꾸지 않는다 — 다음 적용의 미리보기·백업·되돌리기를 그대로 탄다
 - 새로 생기는 hook·상태 줄 명령은 가져오기 창에서 먼저 보여 준다. 비밀값 입력은 `kind:id:VAR` 키로 메인에 한 번만 보내고 `${VAR}`를 그 항목 안에서만 바꾼다
 
+### 표준 따르기 (`write/standard.ts`, #30·#31)
+- 표준 = 범위마다 하나의 묶음 사본(`<scopeRoot>/standard/standard.json`, 0600, `{setAt, source, bundle}`). 받아 오기·강제 없음: 사용자가 파일을 고르고 새 버전도 다시 고른다. 적용은 묶음 가져오기(원본만) → 다음 적용의 미리보기
+- 겹치기 규칙(`standardChoices`): 이전 표준과 비교해 그대로인 통째 항목만 `overwrite`, 이전 표준에 있었는데 지금 없는 항목은 `include: false`, 합치는 종류는 항상 내 값 우선(새 값만 더함). 새 버전에서 빠진 항목은 지우지 않는다
+- 비교(`compare`)는 `planBundleImport`를 전부 `overwrite`로 돌려 상태를 얻는다(new→missing, adds→partial, conflict→changed). MCP는 표준의 `${VAR}` 자리를 값으로 채운 것도 같다고 본다(`fills`). 새 버전을 따를 때 그 값은 메인 프로세스가 가져오기에 넘긴다(`standardSecretValues`, 렌더러로 가지 않음)
+- 목록 표시는 `standardOrigins`(같음·partial → 표준, changed → 고침)
+
 ### 명령 → 스킬 옮기기 (`write/commands.ts`)
 - Claude Code는 커스텀 명령을 스킬로 합쳤고 Codex는 커스텀 프롬프트를 deprecated 했으므로, 명령을 별도 종류로 관리하지 않고 스킬로 옮기는 기능만 둔다 (#20)
 - 읽기: Claude `~/.claude/commands`(공식 문서에 없음 → `verified: false`)·`.claude/commands`, Codex `~/.codex/prompts`(전역만). 하위 폴더 명령·같은 이름 스킬·스킬이 못 지키는 frontmatter는 옮기지 않음

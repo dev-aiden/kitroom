@@ -87,6 +87,13 @@ import {
   type KitroomBundle,
   type ChangeSet,
   type ClaudeCliRunner,
+  clearStandard,
+  saveStandard,
+  standardChoices,
+  standardInfo,
+  standardOrigins,
+  standardReport,
+  standardSecretValues,
   type PathContext,
   type PipelineRunners,
   type WorkerRunner,
@@ -238,7 +245,7 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     return result.filePath;
   });
   // Bundles opened for import, with the scope they were opened in.
-  const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext }>();
+  const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext; standard: boolean }>();
   const openedBundle = (id: unknown) => {
     const o = typeof id === "string" ? opened.get(id) : undefined;
     if (!o) throw new Error("Open the bundle again.");
@@ -253,8 +260,9 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     }
     return out;
   };
-  handle(IPC.openBundle, async () => {
-    const options = { title: "Import settings bundle", properties: ["openFile" as const], filters: [{ name: "Kitroom bundle", extensions: ["json"] }] };
+  /** Asks for a bundle file and keeps it for planning and importing. */
+  const pickBundle = async (title: string, standard: boolean) => {
+    const options = { title, properties: ["openFile" as const], filters: [{ name: "Kitroom bundle", extensions: ["json"] }] };
     const win = BrowserWindow.getFocusedWindow();
     const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
     const path = result.filePaths[0];
@@ -265,9 +273,23 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const c = ctx();
     const id = randomUUID();
     opened.clear();
-    opened.set(id, { bundle, ctx: c });
-    return { id, plan: await planBundleImport(c, bundle, {}) };
+    opened.set(id, { bundle, ctx: c, standard });
+    return { id, bundle, ctx: c };
+  };
+  handle(IPC.openBundle, async () => {
+    const o = await pickBundle("Import settings bundle", false);
+    return o && { id: o.id, plan: await planBundleImport(o.ctx, o.bundle, {}) };
   });
+  handle(IPC.openStandard, async () => {
+    const o = await pickBundle("Choose the standard bundle", true);
+    if (!o) return null;
+    const choices = await standardChoices(o.ctx, o.bundle);
+    return { id: o.id, choices, plan: await planBundleImport(o.ctx, o.bundle, choices) };
+  });
+  handle(IPC.standardInfo, () => standardInfo(ctx()));
+  handle(IPC.standardReport, () => standardReport(ctx()));
+  handle(IPC.standardOrigins, () => standardOrigins(ctx()));
+  handle(IPC.clearStandard, () => clearStandard(ctx()));
   handle(IPC.planBundle, async (id: unknown, choices: unknown) => {
     const o = openedBundle(id);
     return planBundleImport(o.ctx, o.bundle, asChoices(choices));
@@ -276,7 +298,10 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const o = openedBundle(id);
     const values: Record<string, string> = {};
     if (secrets && typeof secrets === "object") for (const [k, v] of Object.entries(secrets)) if (typeof v === "string" && v) values[k] = v;
-    const result = await commitBundleImport(o.ctx, o.bundle, asChoices(choices), values, String(token));
+    // Following a standard: values typed for its ${VAR} references earlier stay (main process only).
+    const kept = o.standard ? await standardSecretValues(o.ctx, o.bundle) : {};
+    const result = await commitBundleImport(o.ctx, o.bundle, asChoices(choices), { ...kept, ...values }, String(token));
+    if (o.standard) await saveStandard(o.ctx, o.bundle, { kind: "file" });
     opened.delete(String(id));
     return result;
   });

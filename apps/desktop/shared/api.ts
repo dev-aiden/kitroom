@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { ManagedAgent, ManagedClaudeSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -168,6 +168,19 @@ export interface KitroomApi {
    * `secrets` maps `kind:id:VARIABLE` to a typed value; empty keeps the ${VAR} reference.
    */
   importBundle(id: string, choices: BundleChoices, secrets: Record<string, string>, token: string): Promise<{ items: BundleItemRef[] }>;
+  /** The standard this scope follows (#30), or null. */
+  standardInfo(): Promise<StandardInfo | null>;
+  /**
+   * Asks for a bundle file to follow as the standard and plans adopting it, with choices
+   * that keep the user's own settings on top. Import it with `importBundle`. Null if cancelled.
+   */
+  openStandard(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | null>;
+  /** Differences between this scope and its standard (#31), or null without one. */
+  standardReport(): Promise<StandardReport | null>;
+  /** `kind:id` of items that came from the standard: still the same, or changed here. */
+  standardOrigins(): Promise<Record<string, StandardOrigin>>;
+  /** Stops following the standard; items stay as they are. */
+  clearStandard(): Promise<void>;
 
   /** Claude Code permission rules managed by Kitroom (current scope), or null if not managed. */
   getPermissions(): Promise<ManagedPermissions | null>;
@@ -287,6 +300,11 @@ export const IPC = {
   openBundle: "forge:open-bundle",
   planBundle: "forge:plan-bundle",
   importBundle: "forge:import-bundle",
+  standardInfo: "forge:standard-info",
+  openStandard: "forge:open-standard",
+  standardReport: "forge:standard-report",
+  standardOrigins: "forge:standard-origins",
+  clearStandard: "forge:clear-standard",
   getPermissions: "forge:get-permissions",
   savePermissions: "forge:save-permissions",
   importPermissions: "forge:import-permissions",

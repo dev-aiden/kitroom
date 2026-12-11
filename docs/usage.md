@@ -216,6 +216,19 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 - The dialog lists commands Claude Code would run on its own (hooks, the status line). Import only bundles from people you trust.
 - A bundle can only contain Kitroom's own items; files with other paths are refused. Keybindings can only be imported globally.
 
+### Follow a standard (team base + your own settings)
+
+`Standard…` on the **Apply to** bar lets the current scope follow a bundle as its base, such as the one your team shares on its wiki or git, while your own settings stay on top. Kitroom does not fetch or enforce anything: you choose the file, and choose it again when there is a new version.
+
+1. `Choose bundle file…` (or `Update from file…` later) opens the bundle in the import dialog, titled **Follow … as your standard**, with the choices already made:
+   - an item you do not have is added; an item the previous version had and you removed stays removed;
+   - an item you left as the previous version had it follows the new version; an item you changed stays yours;
+   - permissions, hooks, general settings and keybindings only gain the standard's new values; where both set a value, yours wins.
+2. Change any choice if you like, then `Follow`. Values you filled in for the standard's `${VAR}` references in MCP servers are kept when a server follows a new version.
+3. `Preview & apply` writes the result to your tools, as for any import.
+
+The Agents, Skills and MCP lists then mark items from the standard: **Standard** (as the standard has it) or **Changed** (you changed it here). `Stop following` keeps every item as it is and only removes the marks. The standard is kept under `~/.kitroom` (user-only). Nothing is deleted when a new version drops an item.
+
 ---
 
 ## 6. Screens

@@ -24,19 +24,25 @@ const STATUS_STYLE: Record<BundleImportItem["status"], string> = {
 export function ImportDialog({
   id,
   initial,
+  initialChoices,
+  standard,
   scope,
   onClose,
   onImported,
 }: {
   id: string;
   initial: BundleImportPlan;
+  /** Preset choices (following a standard keeps the user's settings on top). */
+  initialChoices?: BundleChoices;
+  /** Adopting the bundle as the scope's standard (#30). */
+  standard?: boolean;
   scope: WriteScope;
   onClose(): void;
   onImported(n: number): void;
 }) {
   const t = useT();
   const [plan, setPlan] = useState(initial);
-  const [choices, setChoices] = useState<BundleChoices>({});
+  const [choices, setChoices] = useState<BundleChoices>(initialChoices ?? {});
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,9 +81,10 @@ export function ImportDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/75 backdrop-blur-[1px] p-8">
       <div className="flex max-h-full w-full max-w-4xl flex-col rounded-lg border border-neutral-800 bg-neutral-900 shadow-2xl">
         <header className="border-b border-neutral-800 px-5 py-4">
-          <h2 className="text-base font-semibold text-neutral-100">{t("bundle.importTitle", { name: plan.name || t("bundle.unnamed") })}</h2>
+          <h2 className="text-base font-semibold text-neutral-100">{t(standard ? "standard.adoptTitle" : "bundle.importTitle", { name: plan.name || t("bundle.unnamed") })}</h2>
           {plan.description && <p className="mt-1 text-xs text-neutral-300">{plan.description}</p>}
           <p className="mt-1 text-xs text-neutral-400">{t(scope === "project" ? "bundle.importIntroProject" : "bundle.importIntro")}</p>
+          {standard && <p className="mt-1 text-xs text-sky-300">{t("standard.adoptIntro")}</p>}
         </header>
 
         {(plan.commands.length > 0 || plan.imported.length > 0) && (
@@ -169,8 +176,8 @@ export function ImportDialog({
           <button className="btn" onClick={onClose}>
             {t("action.cancel")}
           </button>
-          <button className="btn-primary" disabled={busy || chosen.length === 0} onClick={doImport}>
-            {t("bundle.import", { n: chosen.length })}
+          <button className="btn-primary" disabled={busy || (!standard && chosen.length === 0)} onClick={doImport}>
+            {t(standard ? "standard.adopt" : "bundle.import", { n: chosen.length })}
           </button>
         </footer>
       </div>

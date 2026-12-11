@@ -4,6 +4,7 @@ import type { McpProblemKind } from "../../../shared/api";
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
+import { OriginBadge, useStandardOrigins } from "../components/StandardMark";
 import { CodexChip, LossHint, useCodexLoss } from "../components/CodexLoss";
 import { ConflictBar, useImportConflicts } from "../components/ImportConflicts";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
@@ -79,14 +80,16 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
   const [conflicts, reloadConflicts] = useImportConflicts(["mcp"]);
   const [problems, setProblems] = useState<Record<string, McpProblemKind>>({});
 
+  const [origins, reloadOrigins] = useStandardOrigins();
   const load = useCallback(async () => {
     setServers(await window.kitroom.listMcp());
     await reloadLoss();
     await reloadConflicts();
+    await reloadOrigins();
     // The check only reads the disk; a failure just means no warnings.
     const found = await window.kitroom.checkMcp().catch(() => []);
     setProblems(Object.fromEntries(found.map((p) => [p.name, p.kind])));
-  }, [reloadLoss, reloadConflicts]);
+  }, [reloadLoss, reloadConflicts, reloadOrigins]);
   useEffect(() => {
     load().catch((e) => flow.setError(errorText(e)));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,6 +245,7 @@ export function McpView({ shortPath }: { shortPath(path: string): string }) {
                   <span className="truncate text-[13px] text-neutral-100">{s.name}</span>
                   <Badge className="border-neutral-700 text-neutral-400">{s.transport}</Badge>
                   {problems[s.name] && <Badge className="border-amber-700 text-amber-400">{t(`mcp.problem.${problems[s.name]}`)}</Badge>}
+                  <OriginBadge origin={origins[`mcp:${s.name}`]} />
                 </div>
                 <div className="truncate font-mono text-[11px] text-neutral-500">{s.command ?? s.url}</div>
                 <div className="mt-1 flex gap-1">
