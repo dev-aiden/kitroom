@@ -82,6 +82,7 @@ export {
 } from "./write/permissions";
 export { importHooks, readManagedHooks, saveManagedHooks, unmanageHooks } from "./write/claude-hooks";
 export { importGeneral, readManagedGeneral, saveManagedGeneral, unmanageGeneral } from "./write/claude-general";
+export { importCodexGeneral, readCodexGeneral, saveCodexGeneral, unmanageCodexGeneral } from "./write/codex-general";
 export {
   deleteOutputStyle,
   importOutputStyles,

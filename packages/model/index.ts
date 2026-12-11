@@ -342,6 +342,12 @@ export const CLAUDE_MODEL_ENV: readonly string[] = [
 ];
 export const isModelEnv = (name: string) => CLAUDE_MODEL_ENV.includes(name);
 
+/** Codex config.toml top-level values managed by Kitroom. A missing value means the key is not set. */
+export interface ManagedCodexSettings {
+  /** Codex's default model (`model`). */
+  model?: string;
+}
+
 /**
  * General Claude Code settings.json values managed by Kitroom. A missing value
  * means the key is not set (Claude Code's default).
