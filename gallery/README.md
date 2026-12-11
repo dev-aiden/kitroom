@@ -5,7 +5,7 @@ into the app at build time; the app never downloads templates.
 
 | Folder | File | Becomes |
 |---|---|---|
-| `agents/` | `<name>.md` | an agent (frontmatter: `name`, `description`, optional `model`, `tools`) |
+| `agents/` | `<name>.md` | an agent (frontmatter: `name`, `description`, optional `model`, `tools`). Set `model` only where the editor suggests the same one (`packages/model/model-hint.ts`); `npm test` checks this. |
 | `skills/` | `<name>.md` | a skill (frontmatter: `name`, `description`) |
 | `rules/` | `<id>.md` | a section appended to the top-level rules |
 | `mcp/` | `<name>.json` | an MCP server (`{ title, summary, server }`) |

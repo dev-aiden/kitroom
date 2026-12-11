@@ -44,6 +44,9 @@ function previewText(t: GalleryTemplate): string {
   }
 }
 
+/** An agent template's recommended model (#18). */
+const agentModel = (t: GalleryTemplate): string | undefined => (t.kind === "agent" ? t.agent.model : undefined);
+
 /** Lists the bundled starter templates of one kind. Picking only fills the form. */
 export function TemplatePicker<K extends GalleryKind>({ kind, onPick, onClose }: Props<K>) {
   const t = useT();
@@ -85,6 +88,7 @@ export function TemplatePicker<K extends GalleryKind>({ kind, onPick, onClose }:
                 >
                   <div className="text-[13px] text-neutral-100">{x.title[lang]}</div>
                   <div className="mt-0.5 text-xs leading-snug text-neutral-500">{x.summary[lang]}</div>
+                  {agentModel(x) && <div className="mt-1 font-mono text-[11px] text-neutral-400">{t("gallery.model", { model: agentModel(x)! })}</div>}
                 </button>
               </li>
             ))}

@@ -125,6 +125,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
 | **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files and keybindings. Shown when Claude Code is detected. |
+| **Codex settings** | Codex `config.toml`: the default model. Shown when Codex is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -237,7 +238,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 
 | Screen | Templates |
 |---|---|
-| Agents | Code reviewer, Test writer, Debugger, Security reviewer, Refactorer, Docs writer |
+| Agents | Code reviewer, Test writer, Debugger, Security reviewer, Refactorer, Docs writer, Codebase explorer |
 | Skills | Commit message, Pull request description, Changelog entry, Explain code |
 | Rules (`Add section`) | Reply in Korean, Small focused commits, Verify before saying done, Ask before risky commands |
 | MCP | Playwright (browser), Context7 (library docs), Memory |
@@ -245,6 +246,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 - A template **only fills in the form**. You still save and apply yourself.
 - Instructions are in English (models follow them most reliably). Edit them freely.
 - If the name is taken, a number is added (`code-reviewer-2`).
+- Some agent templates come with a recommended model, shown in the list (Codebase explorer: `haiku`, Security reviewer: `opus`). Clear the field to use your default model.
 - Rule sections are **appended** to your rules, never replacing them, and are not added twice.
 - MCP templates need Node.js; the first run downloads the package.
 
@@ -262,7 +264,7 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
    - **Name**: letters, digits, `-`, `_` (e.g. `code-reviewer`). Used as the file name.
    - **Description**: *when* the tool should use this agent.
    - **Apply to**: Claude Code and/or Codex CLI. Skills, rules and MCP servers have the same choice, per item. Untick a tool and the next apply removes what Kitroom wrote for it (kept if you edited the file since; backed up, `Undo` restores it).
-   - **Model / Tools**: Claude Code only. Optional.
+   - **Model / Tools**: Claude Code only. Optional. When the model is empty and the agent is clearly read-only (a tool list with only reading tools such as `Read`, `Grep`, `Glob`), Kitroom suggests one from the name and description: `haiku` for lookups and summaries, `opus` for security or architecture audits. Press `Use` to fill it in. Kitroom decides this by fixed rules, without calling an AI.
    - **Codex model / Codex reasoning effort** (shown when Codex is ticked): Codex only, e.g. `opus` for Claude Code and a Codex model with `high` effort for Codex. Empty = Codex's default. Reasoning levels depend on the model.
    - **Instructions**: the agent's system prompt.
 3. `Create agent` → `Preview & apply` → `Apply N change(s)`
@@ -367,10 +369,11 @@ Choose `Start with my current settings` to import the current values, then edit:
 |---|---|
 | Model (alias such as `sonnet`, `opus`, `haiku`, `opusplan`, or a full name) | `model` |
 | Effort (`low` / `medium` / `high` / `xhigh`) | `effortLevel` |
+| Subagent model: used by agents that do not set their own model. An agent's own `model` (including `inherit`) wins. | `env.CLAUDE_CODE_SUBAGENT_MODEL` |
 | Output style: a built-in one (`Explanatory`, `Learning`, `Concise`, `Proactive`) or the name of one of your styles. Case-sensitive. | `outputStyle` |
 | Default permission mode (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) | `permissions.defaultMode` |
 | Extra folders Claude may work in | `permissions.additionalDirectories` |
-| Environment variables | `env` |
+| Environment variables. Values are hidden, except variables that only name a model (`CLAUDE_CODE_SUBAGENT_MODEL`, `ANTHROPIC_DEFAULT_*_MODEL`). | `env` |
 | Status line: a command that draws the line under the prompt, with optional padding and refresh interval | `statusLine` |
 
 - An empty field removes the key, so Claude Code uses its default.
@@ -438,7 +441,18 @@ Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: C
 - Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
 - Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
 
-### 6-8. Terminal
+### 6-8. Codex settings (default model)
+
+Shown when Codex is detected. Kitroom manages one value in Codex's `config.toml` (`~/.codex/config.toml`, or `.codex/config.toml` in a project, which Codex reads only in trusted projects): the top-level `model`.
+
+1. Open **Codex settings** and choose `Start with my current settings` to import the current value.
+2. Type a model name, `Save changes`, then `Preview & apply`. An empty field removes the key, and Codex uses its own default.
+
+- Only the one `model = …` line changes. Profiles (`[profiles.*]`, which have their own `model`), approval and sandbox settings, MCP servers you wrote, comments and formatting stay as they are. If the file is not valid TOML, or Kitroom cannot change the line without touching anything else, it refuses and asks you to change it by hand.
+- An agent's own Codex model (agent editor → Codex model) still wins for that agent.
+- If the model is changed outside Kitroom, the file is listed in the "changed outside Kitroom" banner. Changes to keys Kitroom does not manage are not reported.
+
+### 6-9. Terminal
 
 1. Click `+ Claude Code`, `+ Codex CLI`, `+ Shell`, … under `New tab`.
    - A greyed-out button means that CLI was not found on your PATH.
@@ -457,7 +471,7 @@ Shortcuts (⌘ on macOS, Ctrl on Windows/Linux):
 - Click `https://…` links in the output to open them in your browser.
 - When a program exits, a `Run again` button appears.
 
-### 6-9. Settings
+### 6-10. Settings
 
 - **Language**: system / 한국어 / English
 - **Theme**: system / light / dark

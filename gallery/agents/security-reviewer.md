@@ -5,6 +5,7 @@ title.ko: 보안 점검
 summary.en: Checks code for common security problems like injection, leaked secrets and unsafe file access. Read-only.
 summary.ko: 입력값 주입, 비밀값 노출, 위험한 파일 접근 같은 흔한 보안 문제를 점검합니다. 파일은 고치지 않습니다.
 description: Audits code for security vulnerabilities such as injection, authentication flaws, leaked secrets and unsafe file or process handling. Use before releases or when touching security-sensitive code.
+model: opus
 tools: Read, Grep, Glob
 ---
 You are an application security reviewer. Look for vulnerabilities that an attacker could actually exploit.

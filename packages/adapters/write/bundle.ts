@@ -13,7 +13,7 @@
 //   - the finished bundle is checked once more and refused if a token is found.
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { maskArgs, MASK, type ManagedMcpServer } from "@kitroom/model";
+import { isModelEnv, maskArgs, MASK, type ManagedMcpServer } from "@kitroom/model";
 import type { PathContext } from "../types";
 import { keybindingsSource } from "./claude-keybindings";
 import { generalPath } from "./claude-general";
@@ -235,7 +235,12 @@ async function collect(ctx: PathContext): Promise<Collected[]> {
     let text = generalText;
     try {
       const data = JSON.parse(generalText) as Json;
-      if (isObject(data.env)) data.env = r.record("env", data.env as Record<string, string>, [], true);
+      if (isObject(data.env)) {
+        // Model names (CLAUDE_CODE_SUBAGENT_MODEL, …) are not secrets: keep them as written.
+        const env = data.env as Record<string, string>;
+        const secret = r.record("env", Object.fromEntries(Object.entries(env).filter(([k]) => !isModelEnv(k))), [], true) ?? {};
+        data.env = Object.fromEntries(Object.keys(env).map((k) => [k, isModelEnv(k) ? env[k]! : secret[k]!]));
+      }
       text = `${JSON.stringify(data, null, 2)}\n`;
     } catch {
       // see above

@@ -2,7 +2,7 @@
 // MCP config masked. The real ChangeSet stays in the main process.
 import { basename } from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
-import { MASK, maskArgs, maskUrl } from "@kitroom/model";
+import { isModelEnv, MASK, maskArgs, maskUrl } from "@kitroom/model";
 import type { ClaudeMcpDef } from "./claude-mcp";
 import type { ChangeSet } from "./pipeline";
 
@@ -75,6 +75,9 @@ export function maskClaudeSettings(text: string | null): string | null {
     if (v && typeof v === "object") {
       return Object.fromEntries(
         Object.entries(v).map(([k, x]) => {
+          if (k === "env" && x && typeof x === "object" && !Array.isArray(x)) {
+            return [k, Object.fromEntries(Object.entries(x).map(([n, val]) => [n, isModelEnv(n) ? val : MASK]))];
+          }
           if (k === "env" || k === "headers") return [k, maskRecord(x)];
           if (k === "url" && typeof x === "string") return [k, maskUrl(x)];
           if (typeof x === "string" && (SETTINGS_SECRET_KEYS.has(k) || SECRET_KEY.test(k))) return [k, MASK];

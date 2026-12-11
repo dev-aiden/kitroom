@@ -13,6 +13,7 @@ import {
   type ManagedKeybindings,
   CLAUDE_PERMISSION_MODES,
   MASK,
+  SUBAGENT_MODEL_ENV,
   PERMISSION_ACTIONS,
   USER_ONLY_PERMISSION_MODES,
   type ClaudeHookGroup,
@@ -127,15 +128,20 @@ function GeneralPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: Wri
   const [draft, setDraft] = useState<ManagedClaudeSettings | null>(null);
   const [envRows, setEnvRows] = useState<[string, string][]>([]);
   const [savedRows, setSavedRows] = useState<[string, string][]>([]);
+  /** env CLAUDE_CODE_SUBAGENT_MODEL, edited in its own field (#17). */
+  const [subagent, setSubagent] = useState("");
+  const [savedSubagent, setSavedSubagent] = useState("");
   const [dir, setDir] = useState("");
   const [picking, setPicking] = useState(false);
 
   const show = (s: ManagedClaudeSettings | null) => {
     setSaved(s);
     setDraft(s);
-    const rows = Object.entries(s?.env ?? {});
+    const rows = Object.entries(s?.env ?? {}).filter(([k]) => k !== SUBAGENT_MODEL_ENV);
     setEnvRows(rows);
     setSavedRows(rows);
+    setSubagent(s?.env?.[SUBAGENT_MODEL_ENV] ?? "");
+    setSavedSubagent(s?.env?.[SUBAGENT_MODEL_ENV] ?? "");
   };
   const load = useCallback(async () => show(await window.kitroom.getClaudeGeneral()), []);
 
@@ -143,7 +149,7 @@ function GeneralPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: Wri
     load().catch((e) => flow.setError(errorText(e)));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || JSON.stringify(envRows) !== JSON.stringify(savedRows);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || JSON.stringify(envRows) !== JSON.stringify(savedRows) || subagent !== savedSubagent;
   useEffect(() => onDirty(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function startManaging() {
@@ -160,7 +166,8 @@ function GeneralPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: Wri
     if (!draft) return;
     flow.setError(null);
     try {
-      const env = Object.fromEntries(envRows.filter(([k]) => k.trim()).map(([k, v]) => [k.trim(), v]));
+      const env = Object.fromEntries(envRows.filter(([k]) => k.trim() && k.trim() !== SUBAGENT_MODEL_ENV).map(([k, v]) => [k.trim(), v]));
+      if (subagent.trim()) env[SUBAGENT_MODEL_ENV] = subagent.trim();
       show(await window.kitroom.saveClaudeGeneral({ ...draft, env }));
       flow.setNotice({ text: t("general.saved") });
     } catch (e) {
@@ -207,6 +214,12 @@ function GeneralPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: Wri
               </option>
             ))}
           </select>
+        </Field>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Field label={t("general.subagentModel")} hint={t("general.subagentModelHint")}>
+          <input className="input font-mono" list="kitroom-models" value={subagent} onChange={(e) => setSubagent(e.target.value)} placeholder={t("general.default")} />
         </Field>
       </div>
 
