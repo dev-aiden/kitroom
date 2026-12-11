@@ -3,6 +3,7 @@ import { suggestAgentModel, WRITABLE_AGENT_TOOLS, type ManagedAgent, type Manage
 import { uniqueName, type GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { Badge } from "../components/Badges";
+import { OriginBadge, useStandardOrigins } from "../components/StandardMark";
 import { CodexChip, LossHint, useCodexLoss } from "../components/CodexLoss";
 import { ConflictBar, useImportConflicts } from "../components/ImportConflicts";
 import { Field, TargetPicker, TOOL_LABEL } from "../components/Form";
@@ -157,11 +158,13 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const [loss, reloadLoss] = useCodexLoss();
   const [conflicts, reloadConflicts] = useImportConflicts([kind]);
+  const [origins, reloadOrigins] = useStandardOrigins();
 
   const refresh = useCallback(async () => {
     setItems(await cfg.list());
     await reloadLoss();
     await reloadConflicts();
+    await reloadOrigins();
     if (kind === "skill") setCommands(await window.kitroom.listCommands());
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -305,6 +308,7 @@ export function ManagedView({ kind, shortPath }: { kind: ManagedKind; shortPath(
                 <div className="truncate text-[13px] text-neutral-100">{a.name}</div>
                 <div className="truncate text-xs text-neutral-500">{a.description}</div>
                 <div className="mt-1 flex gap-1">
+                  <OriginBadge origin={origins[`${kind}:${a.name}`]} />
                   {a.targets.map((x) =>
                     x === "codex" ? (
                       <CodexChip key={x} fields={loss[`${kind}:${a.name}`]} />

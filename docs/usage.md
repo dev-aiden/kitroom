@@ -125,7 +125,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
 | **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files and keybindings. Shown when Claude Code is detected. |
-| **Codex settings** | Codex `config.toml`: the default model. Shown when Codex is detected. |
+| **Codex settings** | Codex's default model (`config.toml`), command rules and hooks. Shown when Codex is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
 | **Settings** | Language, theme, which tools to show, and the new-version check. |
@@ -192,6 +192,15 @@ Profiles stay on this computer under `~/.kitroom` and keep secret values as they
 - An item marked **not in Kitroom yet** is imported first (for MCP, every server is imported so applying does not drop any). Items that cannot be imported say why (for example, no description).
 - Only Kitroom's lists change. `Preview & apply` then writes the files, with backup and undo.
 
+### See which MCP servers and skills are used
+
+`Usage…` on the **Apply to** bar counts how often Claude Code and Codex used each MCP server and skill in the last 7, 30 or 90 days (in **this project** scope, only sessions started in the project). Press `Count`; nothing is read before that.
+
+- Counts come from the tools' own session logs on this computer (Claude Code `~/.claude/projects`, Codex `~/.codex/sessions`). Kitroom keeps only the names, how often and when, and forgets them when you close the window. Conversations, arguments and sign-in files are not read or kept.
+- Kitroom's MCP servers and skills for a tool that it never used in the period are marked **not used in N days**, so you can drop what you do not need.
+- Codex logs do not show skill use, so only its MCP servers are counted.
+- Neither tool documents its log format. After an update some uses may be missed; files Kitroom cannot read are counted as **not readable**, not as unused.
+
 ### Share settings as a bundle
 
 `Export bundle…` at the right of the **Apply to** bar saves chosen items of the current scope (global or this project) in one `.kitroom.json` file, for a teammate or another computer.
@@ -216,6 +225,27 @@ To import a bundle someone shared, click `Import bundle…` in the same bar and 
 - If Kitroom does not manage MCP servers, permissions, hooks, general settings, keybindings or the rule yet, what your tools use now is imported first, so the bundle adds to it instead of replacing it.
 - The dialog lists commands Claude Code would run on its own (hooks, the status line). Import only bundles from people you trust.
 - A bundle can only contain Kitroom's own items; files with other paths are refused. Keybindings can only be imported globally.
+
+### Follow a standard (team base + your own settings)
+
+`Standard…` on the **Apply to** bar lets the current scope follow a bundle as its base, such as the one your team shares on its wiki or git, while your own settings stay on top. Kitroom does not enforce anything: you choose the file, and choose it again when there is a new version, or point it at a git repository and check for a new version yourself.
+
+1. `Choose bundle file…` (or `Update from file…` later) opens the bundle in the import dialog, titled **Follow … as your standard**, with the choices already made:
+   - an item you do not have is added; an item the previous version had and you removed stays removed;
+   - an item you left as the previous version had it follows the new version; an item you changed stays yours;
+   - permissions, hooks, general settings and keybindings only gain the standard's new values; where both set a value, yours wins.
+2. Change any choice if you like, then `Follow`. Values you filled in for the standard's `${VAR}` references in MCP servers are kept when a server follows a new version.
+3. `Preview & apply` writes the result to your tools, as for any import.
+
+`Standard…` also shows **Differences from the standard** for the current scope, on this computer only: each item of the standard is **Changed here**, **Not here**, **Missing values** (permissions, hooks and other merged settings lacking some of the standard's values) or **Same**, with `Compare` to see your version against the standard's (secret values hidden), and the items that are only yours. To take the standard's version of an item, choose the file again with `Update from file…` and tick its replace option.
+
+**From git…** takes the bundle file from a git repository instead: the repository (`https://…`, `ssh://…`, `git@host:team/repo.git` or a folder on this computer), the bundle file's path in it, and a branch or tag if not the default. Kitroom runs your own `git` to fetch that one file and deletes the copy; signing in to the repository is your usual git setup (credential helper, SSH key), and Kitroom never reads or keeps a password. Leave the user name and password out of the address. The standard then remembers the repository, and `Check for update` fetches it again: either "up to date" or the import dialog for the new version, with the same choices as above. Nothing is fetched until you press a button.
+
+**Propose to the standard** (in the same window) lists the items you changed and the items only you have. Tick the ones you want in the standard and `Save proposal…`: Kitroom saves the standard as a new version with those items in it (yours replace the standard's, new ones are added; secrets become `${VAR}` references, and nothing else of yours gets in). Propose that file through your team's usual review, for example a pull request that replaces the bundle file in the standard's repository. Kitroom sends nothing.
+
+To keep your own computers in sync, use a private repository as your own standard: on one computer, `Export bundle…` and commit and push it yourself; on the other, follow it with `From git…` and `Check for update`. Items you left alone there follow the new version, items you changed there stay and show under the differences, and secrets stay out of the repository (they become `${VAR}` references; values you filled in are kept).
+
+The Agents, Skills and MCP lists then mark items from the standard: **Standard** (as the standard has it) or **Changed** (you changed it here). `Stop following` keeps every item as it is and only removes the marks. The standard is kept under `~/.kitroom` (user-only). Nothing is deleted when a new version drops an item.
 
 ---
 
@@ -447,7 +477,7 @@ Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: C
 - Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
 - Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
 
-### 6-8. Codex settings (default model)
+### 6-8. Codex settings (default model, command rules, hooks)
 
 Shown when Codex is detected. Kitroom manages one value in Codex's `config.toml` (`~/.codex/config.toml`, or `.codex/config.toml` in a project, which Codex reads only in trusted projects): the top-level `model`.
 
@@ -457,6 +487,25 @@ Shown when Codex is detected. Kitroom manages one value in Codex's `config.toml`
 - Only the one `model = …` line changes. Profiles (`[profiles.*]`, which have their own `model`), approval and sandbox settings, MCP servers you wrote, comments and formatting stay as they are. If the file is not valid TOML, or Kitroom cannot change the line without touching anything else, it refuses and asks you to change it by hand.
 - An agent's own Codex model (agent editor → Codex model) still wins for that agent.
 - If the model is changed outside Kitroom, the file is listed in the "changed outside Kitroom" banner. Changes to keys Kitroom does not manage are not reported.
+
+**Command rules.** Codex decides which commands may run outside its sandbox with rules files (`prefix_rule`). Kitroom writes one file of its own, `~/.codex/rules/kitroom.rules` (or `.codex/rules/kitroom.rules` in a project, read only in trusted projects). Your other rules files, such as `default.rules` where Codex saves "always allow" answers, and the sandbox and approval settings in `config.toml` are not changed.
+
+1. Open **Command rules** and choose `Start an empty list`.
+2. `Add rule`: type the command's first words (`git push`) and pick `Allow` (runs without asking), `Ask first` or `Block`. A reason is optional; Codex shows it when it asks or blocks.
+3. Or `Add from Claude Code permissions`: Claude Code's `Bash(git push:*)` and `Bash(git push *)` rules are added (allow → Allow, ask → Ask first, deny → Block). An exact command such as `Bash(npm test)` is left out, because a Codex rule always matches a prefix and would allow more.
+4. `Save changes`, `Preview & apply`, then restart Codex. New allow rules are listed in the preview.
+
+- A rule matches commands that start with exactly those words: `git push` matches `git push origin main`, not `git -C dir push`. When several rules match, the most restrictive one wins. Codex marks rules as experimental.
+- Emptying the list removes `kitroom.rules` on the next apply. `Stop managing` leaves it.
+
+**Hooks.** Codex's `hooks.json` (`~/.codex/hooks.json`, or `.codex/hooks.json` in a project) has the same shape as Claude Code's hooks, so the editor is the same as in Claude settings (section 6-7).
+
+1. Open **Hooks** and choose `Start with my current Codex hooks`.
+2. Add hooks, or `Add from Claude Code hooks` to copy Claude Code's command hooks for events Codex has. Copied commands that use `$CLAUDE_PROJECT_DIR` are pointed out: Codex runs hooks in the session's folder and does not set it.
+3. `Save changes`, `Preview & apply`. New or changed commands are listed in the preview.
+4. In Codex, run `/hooks` and trust the new hooks. Codex skips a new or changed hook until you do.
+
+- Only `hooks` in the file changes; other keys such as `description` stay. Other handler types (`mcp_tool`) and fields (`statusMessage`, `commandWindows`, `async`) are kept but not edited. Hooks in a `[hooks]` table of `config.toml` are not read or changed.
 
 ### 6-9. Terminal
 

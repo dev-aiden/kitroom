@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -29,6 +29,16 @@ import {
   readCodexGeneral,
   saveCodexGeneral,
   unmanageCodexGeneral,
+  claudeHooksForCodex,
+  importCodexHooks,
+  readCodexHooks,
+  saveCodexHooks,
+  unmanageCodexHooks,
+  readCodexRules,
+  rulesFromClaude,
+  saveCodexRules,
+  startCodexRules,
+  unmanageCodexRules,
   importOutputStyles,
   detectDrift,
   importKeybindings,
@@ -51,6 +61,7 @@ import {
   saveProfile,
   switchProfile,
   parityReport,
+  readUsage,
   type ParityKind,
   type ConflictKind,
   resolveImportConflict,
@@ -91,7 +102,20 @@ import {
   type KitroomBundle,
   type ChangeSet,
   type ClaudeCliRunner,
+  clearStandard,
+  fetchGitBundle,
+  gitRunner,
+  proposeStandard,
+  readStandard,
+  sameBundle,
+  saveStandard,
+  standardChoices,
+  standardInfo,
+  standardOrigins,
+  standardReport,
+  standardSecretValues,
   type PathContext,
+  type StandardSource,
   type PipelineRunners,
   type WorkerRunner,
 } from "@kitroom/adapters";
@@ -221,17 +245,15 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.deleteMcp, (name: string) => deleteMcpServer(ctx(), name));
   handle(IPC.importMcp, () => importMcp(ctx()));
   handle(IPC.bundleCandidates, () => bundleCandidates(ctx()));
-  handle(IPC.exportBundle, async (items: unknown, meta: unknown) => {
+  const asRefs = (items: unknown): BundleItemRef[] => {
     if (!Array.isArray(items)) throw new Error("bad items");
-    const refs = items.filter((x): x is BundleItemRef => Boolean(x) && typeof x === "object" && typeof (x as BundleItemRef).kind === "string" && typeof (x as BundleItemRef).id === "string");
-    const m = meta && typeof meta === "object" ? (meta as { name?: unknown; description?: unknown }) : {};
-    const bundle = await buildBundle(ctx(), refs, {
-      name: typeof m.name === "string" ? m.name.slice(0, 200) : "",
-      description: typeof m.description === "string" ? m.description.slice(0, 2000) : undefined,
-    });
+    return items.filter((x): x is BundleItemRef => Boolean(x) && typeof x === "object" && typeof (x as BundleItemRef).kind === "string" && typeof (x as BundleItemRef).id === "string");
+  };
+  /** Saves a bundle where the user picks, in the main process only. */
+  const saveBundleFile = async (bundle: KitroomBundle, title: string) => {
     const slug = bundle.name.replace(/[^A-Za-z0-9가-힣_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "kitroom-settings";
     const options = {
-      title: "Export settings bundle",
+      title,
       defaultPath: join(app.getPath("downloads"), `${slug}.kitroom.json`),
       filters: [{ name: "Kitroom bundle", extensions: ["json"] }],
     };
@@ -240,9 +262,19 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     if (result.canceled || !result.filePath) return null;
     await writeFile(result.filePath, `${JSON.stringify(bundle, null, 2)}\n`);
     return result.filePath;
+  };
+  handle(IPC.exportBundle, async (items: unknown, meta: unknown) => {
+    const refs = asRefs(items);
+    const m = meta && typeof meta === "object" ? (meta as { name?: unknown; description?: unknown }) : {};
+    const bundle = await buildBundle(ctx(), refs, {
+      name: typeof m.name === "string" ? m.name.slice(0, 200) : "",
+      description: typeof m.description === "string" ? m.description.slice(0, 2000) : undefined,
+    });
+    return saveBundleFile(bundle, "Export settings bundle");
   });
+  handle(IPC.proposeStandard, async (items: unknown) => saveBundleFile(await proposeStandard(ctx(), asRefs(items)), "Save proposed standard"));
   // Bundles opened for import, with the scope they were opened in.
-  const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext }>();
+  const opened = new Map<string, { bundle: KitroomBundle; ctx: PathContext; standard: boolean; source?: StandardSource }>();
   const openedBundle = (id: unknown) => {
     const o = typeof id === "string" ? opened.get(id) : undefined;
     if (!o) throw new Error("Open the bundle again.");
@@ -257,8 +289,9 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     }
     return out;
   };
-  handle(IPC.openBundle, async () => {
-    const options = { title: "Import settings bundle", properties: ["openFile" as const], filters: [{ name: "Kitroom bundle", extensions: ["json"] }] };
+  /** Asks for a bundle file and keeps it for planning and importing. */
+  const pickBundle = async (title: string, standard: boolean) => {
+    const options = { title, properties: ["openFile" as const], filters: [{ name: "Kitroom bundle", extensions: ["json"] }] };
     const win = BrowserWindow.getFocusedWindow();
     const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
     const path = result.filePaths[0];
@@ -269,9 +302,51 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const c = ctx();
     const id = randomUUID();
     opened.clear();
-    opened.set(id, { bundle, ctx: c });
-    return { id, plan: await planBundleImport(c, bundle, {}) };
+    opened.set(id, { bundle, ctx: c, standard });
+    return { id, bundle, ctx: c };
+  };
+  handle(IPC.openBundle, async () => {
+    const o = await pickBundle("Import settings bundle", false);
+    return o && { id: o.id, plan: await planBundleImport(o.ctx, o.bundle, {}) };
   });
+  handle(IPC.openStandard, async () => {
+    const o = await pickBundle("Choose the standard bundle", true);
+    if (!o) return null;
+    const choices = await standardChoices(o.ctx, o.bundle);
+    return { id: o.id, choices, plan: await planBundleImport(o.ctx, o.bundle, choices) };
+  });
+  /** Keeps a bundle from git for the standard import dialog. */
+  const openFromGit = async (c: PathContext, source: { url: string; path: string; ref?: string }) => {
+    // The user's own git and credential setup; Kitroom reads neither.
+    const { bundle, commit } = await fetchGitBundle(source, gitRunner(await cliEnv()));
+    const id = randomUUID();
+    opened.clear();
+    const src: StandardSource = { kind: "git", url: source.url.trim(), path: source.path.trim().replace(/^\.\//, ""), ...(source.ref?.trim() ? { ref: source.ref.trim() } : {}), commit };
+    opened.set(id, { bundle, ctx: c, standard: true, source: src });
+    const choices = await standardChoices(c, bundle);
+    return { bundle, value: { id, choices, plan: await planBundleImport(c, bundle, choices) } };
+  };
+  handle(IPC.openStandardFromGit, async (source: unknown) => {
+    const v = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;
+    const str = (x: unknown) => (typeof x === "string" ? x : "");
+    return (await openFromGit(ctx(), { url: str(v.url), path: str(v.path), ref: str(v.ref) })).value;
+  });
+  handle(IPC.checkStandardUpdate, async () => {
+    const c = ctx();
+    const current = await readStandard(c);
+    if (!current || current.info.source.kind !== "git") throw new Error("This standard does not come from a git repository.");
+    const { url, path, ref } = current.info.source;
+    const { bundle, value } = await openFromGit(c, { url, path, ref });
+    if (sameBundle(bundle, current.bundle)) {
+      opened.delete(value.id);
+      return { upToDate: true as const };
+    }
+    return value;
+  });
+  handle(IPC.standardInfo, () => standardInfo(ctx()));
+  handle(IPC.standardReport, () => standardReport(ctx()));
+  handle(IPC.standardOrigins, () => standardOrigins(ctx()));
+  handle(IPC.clearStandard, () => clearStandard(ctx()));
   handle(IPC.planBundle, async (id: unknown, choices: unknown) => {
     const o = openedBundle(id);
     return planBundleImport(o.ctx, o.bundle, asChoices(choices));
@@ -280,7 +355,10 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const o = openedBundle(id);
     const values: Record<string, string> = {};
     if (secrets && typeof secrets === "object") for (const [k, v] of Object.entries(secrets)) if (typeof v === "string" && v) values[k] = v;
-    const result = await commitBundleImport(o.ctx, o.bundle, asChoices(choices), values, String(token));
+    // Following a standard: values typed for its ${VAR} references earlier stay (main process only).
+    const kept = o.standard ? await standardSecretValues(o.ctx, o.bundle) : {};
+    const result = await commitBundleImport(o.ctx, o.bundle, asChoices(choices), { ...kept, ...values }, String(token));
+    if (o.standard) await saveStandard(o.ctx, o.bundle, o.source ?? { kind: "file" });
     opened.delete(String(id));
     return result;
   });
@@ -299,6 +377,10 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.codexLoss, () => codexLoss(ctx()));
   handle(IPC.importConflicts, () => listImportConflicts(ctx()));
   handle(IPC.parityReport, () => parityReport(ctx()));
+  handle(IPC.readUsage, async (days: unknown) => {
+    const d = typeof days === "number" && [7, 30, 90].includes(days) ? days : 30;
+    return readUsage(ctx(), writeScope, d);
+  });
   // Profile ids are checked against a fixed pattern inside the adapter.
   handle(IPC.listProfiles, () => listProfiles(ctx()));
   handle(IPC.saveProfile, (name: unknown, id: unknown) => saveProfile(ctx(), String(name), id === undefined || id === null ? undefined : String(id)));
@@ -333,6 +415,20 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.saveCodexGeneral, (s: ManagedCodexSettings) => saveCodexGeneral(ctx(), s));
   handle(IPC.importCodexGeneral, () => importCodexGeneral(ctx()));
   handle(IPC.unmanageCodexGeneral, () => unmanageCodexGeneral(ctx()));
+  handle(IPC.getCodexRules, () => readCodexRules(ctx()));
+  handle(IPC.saveCodexRules, (rules: CodexExecRule[]) => saveCodexRules(ctx(), rules));
+  handle(IPC.startCodexRules, () => startCodexRules(ctx()));
+  handle(IPC.unmanageCodexRules, () => unmanageCodexRules(ctx()));
+  handle(IPC.codexRulesFromClaude, async () => {
+    const perms = await readManagedPermissions(ctx());
+    if (!perms) throw new Error("Kitroom does not manage Claude Code permissions yet.");
+    return rulesFromClaude(perms);
+  });
+  handle(IPC.getCodexHooks, () => readCodexHooks(ctx()));
+  handle(IPC.saveCodexHooks, (h: ManagedHooks) => saveCodexHooks(ctx(), h));
+  handle(IPC.importCodexHooks, () => importCodexHooks(ctx()));
+  handle(IPC.unmanageCodexHooks, () => unmanageCodexHooks(ctx()));
+  handle(IPC.claudeHooksForCodex, () => claudeHooksForCodex(ctx()));
   handle(IPC.unmanageClaudeGeneral, () => unmanageGeneral(ctx()));
 
   handle(IPC.getOutputStyles, () => listOutputStyles(ctx()));

@@ -5,7 +5,7 @@
 // Not converted by rulesync on purpose: hooks are commands Claude Code runs on its
 // own, and rulesync rewrites commands (`./x.sh` → `"$CLAUDE_PROJECT_DIR"/x.sh`) and
 // drops events it does not own. Kitroom stores and writes the object exactly as
-// the user wrote it. Claude Code only; Codex hooks are issue #50.
+// the user wrote it. Claude Code only; Codex hooks are codex-hooks.ts (#50).
 //
 // The app edits matcher, command and timeout. Other fields and other hook types
 // (prompt, agent, http) are kept from the stored hook, found again by `ref`, and

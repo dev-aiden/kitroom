@@ -13,6 +13,7 @@ import type { PathContext } from "../types";
 import { claudeSettingsPath } from "./permissions";
 import { importGeneral, readStoredGeneral, unmanageGeneral } from "./claude-general";
 import { importHooks, readStoredHooks, unmanageHooks } from "./claude-hooks";
+import { importCodexHooks, readStoredCodexHooks, unmanageCodexHooks } from "./codex-hooks";
 import { importKeybindings, keybindingsFile, readStoredKeybindings, unmanageKeybindings } from "./claude-keybindings";
 import { outputStylesDir, outputStylesSource, readStoredOutputStyles } from "./claude-output-styles";
 import { readManagedRule, saveManagedRule } from "./config-store";
@@ -28,7 +29,8 @@ export type DriftTarget =
   | { kind: "rule"; tool: ToolId }
   | { kind: "outputStyle"; id: string }
   | { kind: "claudeSettings" }
-  | { kind: "keybindings" };
+  | { kind: "keybindings" }
+  | { kind: "codexHooks" };
 
 export interface DriftEntry {
   path: string;
@@ -63,6 +65,7 @@ export function driftTarget(ctx: PathContext, path: string): DriftTarget | null 
   if (!ctx.project && path === keybindingsFile(ctx)) return { kind: "keybindings" };
   if (path === claude.rulesFile) return { kind: "rule", tool: "claude" };
   if (path === codex.rulesFile) return { kind: "rule", tool: "codex" };
+  if (path === codex.hooks) return { kind: "codexHooks" };
   const id = itemName(outputStylesDir(ctx), path, ".md");
   if (id) return { kind: "outputStyle", id };
   for (const [tool, dir, ext] of [["claude", claude.agentsDir, ".md"], ["codex", codex.agentsDir, ".toml"]] as const) {
@@ -124,6 +127,12 @@ export async function adoptDrift(ctx: PathContext, path: string): Promise<void> 
         await unmanageGeneral(ctx);
         await importGeneral(ctx);
       }
+      break;
+    }
+    case "codexHooks": {
+      if (!(await readStoredCodexHooks(ctx))) throw new Error("Kitroom does not manage Codex hooks.");
+      await unmanageCodexHooks(ctx);
+      await importCodexHooks(ctx);
       break;
     }
     case "keybindings": {

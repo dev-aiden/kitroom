@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { CodexExecRule, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -145,6 +145,8 @@ export interface KitroomApi {
   resolveImportConflict(kind: ConflictKind, name: string, tool: ToolId): Promise<void>;
   /** Claude Code vs Codex in the write scope: counts and one-sided items. */
   parityReport(): Promise<ParityGroup[]>;
+  /** MCP server and skill use in the last `days` days, counted from the CLIs' session logs (#46). Names and counts only. */
+  readUsage(days: number): Promise<UsageReport>;
   /** Saved profiles of the write scope. */
   listProfiles(): Promise<ProfileSummary[]>;
   /** Saves Kitroom's current lists as a profile (same name replaces; `id` replaces that one). */
@@ -168,6 +170,25 @@ export interface KitroomApi {
    * `secrets` maps `kind:id:VARIABLE` to a typed value; empty keeps the ${VAR} reference.
    */
   importBundle(id: string, choices: BundleChoices, secrets: Record<string, string>, token: string): Promise<{ items: BundleItemRef[] }>;
+  /** The standard this scope follows (#30), or null. */
+  standardInfo(): Promise<StandardInfo | null>;
+  /**
+   * Asks for a bundle file to follow as the standard and plans adopting it, with choices
+   * that keep the user's own settings on top. Import it with `importBundle`. Null if cancelled.
+   */
+  openStandard(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | null>;
+  /** Gets the standard's bundle file from a git repository (#28) with the user's own git, and plans adopting it. */
+  openStandardFromGit(source: { url: string; path: string; ref?: string }): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices }>;
+  /** Fetches the standard's repository again: a plan when the bundle changed, else `upToDate`. */
+  checkStandardUpdate(): Promise<{ id: string; plan: BundleImportPlan; choices: BundleChoices } | { upToDate: true }>;
+  /** Saves a new version of the standard with these items of mine in it (#32), for the team's own review. Null when cancelled. */
+  proposeStandard(items: BundleItemRef[]): Promise<string | null>;
+  /** Differences between this scope and its standard (#31), or null without one. */
+  standardReport(): Promise<StandardReport | null>;
+  /** `kind:id` of items that came from the standard: still the same, or changed here. */
+  standardOrigins(): Promise<Record<string, StandardOrigin>>;
+  /** Stops following the standard; items stay as they are. */
+  clearStandard(): Promise<void>;
 
   /** Claude Code permission rules managed by Kitroom (current scope), or null if not managed. */
   getPermissions(): Promise<ManagedPermissions | null>;
@@ -197,6 +218,23 @@ export interface KitroomApi {
   saveCodexGeneral(settings: ManagedCodexSettings): Promise<ManagedCodexSettings>;
   importCodexGeneral(): Promise<ManagedCodexSettings>;
   unmanageCodexGeneral(): Promise<void>;
+
+  /** Codex exec policy rules Kitroom writes to kitroom.rules, or null if not managed. */
+  getCodexRules(): Promise<CodexExecRule[] | null>;
+  saveCodexRules(rules: CodexExecRule[]): Promise<CodexExecRule[]>;
+  /** Starts managing with an empty list. */
+  startCodexRules(): Promise<CodexExecRule[]>;
+  unmanageCodexRules(): Promise<void>;
+  /** Codex rules for Kitroom's Claude Code Bash prefix rules (not saved); `skipped` have no exact Codex form. */
+  codexRulesFromClaude(): Promise<{ rules: CodexExecRule[]; skipped: string[] }>;
+
+  /** Codex hooks.json hooks managed by Kitroom, or null if not managed. */
+  getCodexHooks(): Promise<ManagedHooks | null>;
+  saveCodexHooks(hooks: ManagedHooks): Promise<ManagedHooks>;
+  importCodexHooks(): Promise<{ events: number; hooks: number }>;
+  unmanageCodexHooks(): Promise<void>;
+  /** Kitroom's Claude Code command hooks for events Codex has (not saved). */
+  claudeHooksForCodex(): Promise<{ hooks: ManagedHooks; skipped: number; projectDir: number }>;
 
   /** Claude Code output styles managed by Kitroom, or null if not managed. */
   getOutputStyles(): Promise<ManagedOutputStyle[] | null>;
@@ -283,6 +321,7 @@ export const IPC = {
   importConflicts: "forge:import-conflicts",
   resolveImportConflict: "forge:resolve-import-conflict",
   parityReport: "forge:parity-report",
+  readUsage: "forge:read-usage",
   listProfiles: "forge:list-profiles",
   saveProfile: "forge:save-profile",
   switchProfile: "forge:switch-profile",
@@ -293,6 +332,14 @@ export const IPC = {
   openBundle: "forge:open-bundle",
   planBundle: "forge:plan-bundle",
   importBundle: "forge:import-bundle",
+  standardInfo: "forge:standard-info",
+  openStandard: "forge:open-standard",
+  openStandardFromGit: "forge:open-standard-git",
+  checkStandardUpdate: "forge:check-standard-update",
+  proposeStandard: "forge:propose-standard",
+  standardReport: "forge:standard-report",
+  standardOrigins: "forge:standard-origins",
+  clearStandard: "forge:clear-standard",
   getPermissions: "forge:get-permissions",
   savePermissions: "forge:save-permissions",
   importPermissions: "forge:import-permissions",
@@ -309,6 +356,16 @@ export const IPC = {
   saveCodexGeneral: "forge:save-codex-general",
   importCodexGeneral: "forge:import-codex-general",
   unmanageCodexGeneral: "forge:unmanage-codex-general",
+  getCodexRules: "forge:get-codex-rules",
+  saveCodexRules: "forge:save-codex-rules",
+  startCodexRules: "forge:start-codex-rules",
+  unmanageCodexRules: "forge:unmanage-codex-rules",
+  codexRulesFromClaude: "forge:codex-rules-from-claude",
+  getCodexHooks: "forge:get-codex-hooks",
+  saveCodexHooks: "forge:save-codex-hooks",
+  importCodexHooks: "forge:import-codex-hooks",
+  unmanageCodexHooks: "forge:unmanage-codex-hooks",
+  claudeHooksForCodex: "forge:claude-hooks-for-codex",
   getOutputStyles: "forge:get-output-styles",
   saveOutputStyle: "forge:save-output-style",
   deleteOutputStyle: "forge:delete-output-style",

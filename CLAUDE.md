@@ -45,8 +45,8 @@
 | 에이전트 | `~/.claude/agents/*.md`, `~/.codex/agents/*.toml` | `.claude/agents`, `.codex/agents` |
 | 스킬 | `~/.claude/skills/<이름>/`, `~/.agents/skills/<이름>/` | `.claude/skills`, `.agents/skills` |
 | 규칙 | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` | `CLAUDE.md`, `AGENTS.md` |
-| 권한 | `~/.claude/settings.json` (Claude Code만, Codex는 #49) | `.claude/settings.json` |
-| hooks | `~/.claude/settings.json`의 `hooks` (Claude Code만, Codex는 #50) | `.claude/settings.json` |
+| 권한 | `~/.claude/settings.json`, Codex는 명령 규칙만 `~/.codex/rules/kitroom.rules` (#49) | `.claude/settings.json`, `.codex/rules/kitroom.rules` |
+| hooks | `~/.claude/settings.json`의 `hooks`, `~/.codex/hooks.json`의 `hooks` (#50) | `.claude/settings.json`, `.codex/hooks.json` |
 | 출력 스타일 | `~/.claude/output-styles/*.md` | `.claude/output-styles/*.md` |
 | 단축키 | `~/.claude/keybindings.json` (Claude Code만) | 없음 (Claude Code가 전역만 읽음) |
 | 일반 설정 | `~/.claude/settings.json`의 model·effortLevel·outputStyle·env·statusLine·permissions.defaultMode·additionalDirectories | `.claude/settings.json` |
@@ -90,6 +90,14 @@
 - 커밋은 같은 스테이징을 비밀값을 채워 다시 하고, 고른 항목의 파일만 실제 원본에 복사한다(빠진 종류는 첫 가져오기도 남지 않음). 계획 때의 원본 지문(`token`)과 다르면 거부. 도구 파일은 바꾸지 않는다 — 다음 적용의 미리보기·백업·되돌리기를 그대로 탄다
 - 새로 생기는 hook·상태 줄 명령은 가져오기 창에서 먼저 보여 준다. 비밀값 입력은 `kind:id:VAR` 키로 메인에 한 번만 보내고 `${VAR}`를 그 항목 안에서만 바꾼다
 
+### 표준 따르기 (`write/standard.ts`, #30·#31)
+- 표준 = 범위마다 하나의 묶음 사본(`<scopeRoot>/standard/standard.json`, 0600, `{setAt, source, bundle}`). 받아 오기·강제 없음: 사용자가 파일을 고르고 새 버전도 다시 고른다. 적용은 묶음 가져오기(원본만) → 다음 적용의 미리보기
+- 겹치기 규칙(`standardChoices`): 이전 표준과 비교해 그대로인 통째 항목만 `overwrite`, 이전 표준에 있었는데 지금 없는 항목은 `include: false`, 합치는 종류는 항상 내 값 우선(새 값만 더함). 새 버전에서 빠진 항목은 지우지 않는다
+- 비교(`compare`)는 `planBundleImport`를 전부 `overwrite`로 돌려 상태를 얻는다(new→missing, adds→partial, conflict→changed). MCP는 표준의 `${VAR}` 자리를 값으로 채운 것도 같다고 본다(`fills`). 새 버전을 따를 때 그 값은 메인 프로세스가 가져오기에 넘긴다(`standardSecretValues`, 렌더러로 가지 않음)
+- 목록 표시는 `standardOrigins`(같음·partial → 표준, changed → 고침)
+- 제안(`proposeStandard`, #32): 빈 홈·빈 프로젝트·임시 `KITROOM_HOME`에 표준 원본을 풀고 고른 항목의 묶음을 전부 덮어쓰기로 가져온 뒤 그 홈 전체를 묶음으로 만든다. 도구 파일·다른 내 설정은 들어가지 않고 비밀값은 `${VAR}`. 승인은 팀의 PR 리뷰 등 기존 도구로 — Kitroom은 보내지 않는다
+- git 출처(`write/standard-git.ts`, #28): 사용자의 `git` CLI로 얕은 clone(`--depth 1`, submodule·태그 없음, `protocol.ext` 금지, 심볼릭 링크 끔)을 임시 폴더에 받아 파일 하나만 읽고 지운다. 저장소 밖을 가리키는 링크·20MB 초과 거부. 인증은 사용자의 git 설정 그대로이고 `GIT_TERMINAL_PROMPT=0`(입력 창 없음), https 주소의 사용자 정보는 거부. `source`에 url·path·ref·commit을 남기고, "새 버전 확인"은 `sameBundle`로 같으면 "최신"
+
 ### 명령 → 스킬 옮기기 (`write/commands.ts`)
 - Claude Code는 커스텀 명령을 스킬로 합쳤고 Codex는 커스텀 프롬프트를 deprecated 했으므로, 명령을 별도 종류로 관리하지 않고 스킬로 옮기는 기능만 둔다 (#20)
 - 읽기: Claude `~/.claude/commands`(공식 문서에 없음 → `verified: false`)·`.claude/commands`, Codex `~/.codex/prompts`(전역만). 하위 폴더 명령·같은 이름 스킬·스킬이 못 지키는 frontmatter는 옮기지 않음
@@ -100,7 +108,7 @@
 
 ### Claude Code 권한 (`write/permissions.ts`)
 - 원본 `source/permissions.jsonc`(rulesync 형식: 분류 → 패턴 → allow/ask/deny). 화면은 settings.json 모양(`Bash(git push:*)`)으로 주고받는다
-- rulesync `permissions`는 Claude Code 대상으로만 따로 실행(워커 `runs`). Codex 변환은 샌드박스 프로필(`default_permissions`)을 바꾸므로 실제 설치로 확인 전까지 쓰지 않음 (#49)
+- rulesync `permissions`는 Claude Code 대상으로만 따로 실행(워커 `runs`). rulesync의 Codex 변환은 샌드박스 프로필(`default_permissions`)·승인 정책을 바꾸므로 쓰지 않는다 (#49, 아래 Codex 명령 규칙)
 - 실제 settings.json을 스테이징에 복사하고, rulesync 결과에서 allow/ask/deny 목록만 꺼내 원래 파일에 넣는다(`patchClaudeSettings`). rulesync가 더하는 `$schema`·정렬·모양 변경은 반영하지 않으며, 순서만 다르면 원래 파일 유지
 - 관리하는 도구(분류)의 규칙은 통째로 바뀌므로, Kitroom 목록에 없는 규칙이 지워지면 `removed-permissions` 경고. 가져오기는 rulesync가 다른 모양으로 쓰는 규칙(`Bash(*)`, `Write(…)`)·여러 목록 규칙과 그 도구의 규칙 전체를 남겨 둔다
 - 미리보기에서 settings.json의 `env` 값과 비밀값 같은 키는 가린다(`maskClaudeSettings`). `settings.local.json`·managed settings는 쓰지 않음
@@ -117,6 +125,18 @@
 - 원본 `source/claude-hooks.json`(0600)에 Claude `hooks` 객체를 그대로 저장. 가져온 직후 적용은 "이미 최신"
 - 화면은 command hook의 matcher·명령·timeout만 편집. 다른 종류(prompt/agent/http)와 추가 필드는 `ref`로 저장본에서 가져와 보존하고, 렌더러에는 가려서 보낸다(env·headers·url·비밀값 키)
 - 미리보기 경고 `hook-commands`: 새로 생기거나 바뀐 명령, 프로젝트면 팀원도 실행한다는 안내
+
+### Codex 명령 규칙 (`write/codex-rules.ts`, #49) — rulesync를 쓰지 않음
+- Kitroom 전용 파일 `rules/kitroom.rules` 하나만 `prefix_rule(pattern, decision, justification)`(Starlark, 문자열은 JSON 이스케이프)로 쓴다. `default.rules`(Codex가 "항상 허용"을 저장)·다른 규칙 파일·`config.toml`의 샌드박스·승인 설정은 읽지도 바꾸지도 않는다
+- 원본 `source/codex-rules.json`. 빈 목록이면 파일을 만들지 않고, Kitroom이 쓴 그대로일 때만 `delete`(관리 중단 때는 남김). drift "이 내용 유지"는 지원하지 않음
+- Claude 권한에서 가져오기는 `Bash(cmd:*)`/`Bash(cmd *)`만. Codex 규칙은 항상 정확한 접두사라 명령 전체·와일드카드 규칙은 넓어지므로 넣지 않는다
+- 미리보기 경고 `codex-allow-rules`: 새 allow 규칙(이전에 Kitroom이 쓴 파일과 비교, 아니면 전부)
+
+### Codex hooks (`write/codex-hooks.ts`, #50) — rulesync를 쓰지 않음
+- Codex `hooks.json`은 Claude `hooks`와 같은 모양이라 `claude-hooks.ts`의 `asRawHooks`·`toView`·`fromView`를 그대로 쓴다. 원본 `source/codex-hooks.json`(0600), 시작할 때 지금 파일의 `hooks`를 가져온다
+- 파일의 `hooks`만 바꾸고 다른 키 유지, 뜻이 같으면 글자 유지. `config.toml`의 `[hooks]` 표는 건드리지 않음. 미리보기 경고 `codex-hook-commands`
+- Codex는 새·바뀐 hook을 `/hooks`에서 신뢰해야 실행한다. Kitroom은 이를 우회하지 않는다(`--dangerously-bypass-hook-trust` 등 안내 안 함)
+- "Claude Code hooks에서 추가"는 저장하지 않고 렌더러 편집본에 더한다. Codex 이벤트 목록은 `CODEX_HOOK_EVENTS`(공식 문서 2026-12)
 
 ### Claude Code 일반 설정 (`write/claude-general.ts`)
 - 관리 키는 `model`, `effortLevel`, `outputStyle`, `env`, `statusLine`, `permissions.defaultMode`, `permissions.additionalDirectories`만 (#22, #23). 다른 명령 실행 키(apiKeyHelper, awsAuthRefresh, otelHeadersHelper…)·managed 전용 키·나머지는 건드리지 않는다
@@ -179,8 +199,15 @@
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다
 - 감지된(켜진) 도구 열만 보인다
 
+### 사용량 (`usage.ts`, #46)
+- 사용자가 `세기`를 누를 때만 각 CLI의 세션 기록을 읽는다: Claude `~/.claude/projects/**/*.jsonl`의 `tool_use`(MCP는 `mcp__서버__도구`, 스킬은 `Skill` 입력의 `skill`/`command`), Codex `~/.codex/sessions/**/*.jsonl`의 `mcp_tool_call_end`(없으면 `mcp__` 함수 호출). 경로는 `paths.ts`(unverified path)
+- 이름·횟수·마지막 날짜만 돌려주고 대화 내용·인자는 남기지 않는다. 저장하지 않음. 인증 파일은 읽지 않음
+- 프로젝트 범위: Claude는 경로로 만든 폴더 이름, Codex는 `session_meta`의 `cwd`. 최근 수정 파일부터 5000개까지
+- 형식이 공개되지 않아 읽지 못한 파일은 `unreadable`로 따로 센다(안 씀으로 보지 않음)
+
 ### 네트워크
-- 유일한 네트워크 요청은 새 버전 확인(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
+- 앱이 스스로 하는 네트워크 요청은 새 버전 확인뿐이다(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
+- 예외: 표준의 git 출처(#28)는 사용자가 버튼을 누를 때만 사용자의 `git`이 그 저장소에 접속한다. 자동 확인·주기적 받아 오기는 하지 않는다
 
 ### 실행 창과 빌드
 - 터미널: xterm.js + node-pty. node-pty는 prebuild(macOS arm64·x64, Windows) 사용, Linux는 설치 시 빌드. macOS `spawn-helper` 실행 권한은 루트 `postinstall`(`scripts/fix-node-pty.mjs`)이 복구

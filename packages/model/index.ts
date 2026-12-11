@@ -365,6 +365,35 @@ export interface ManagedCodexSettings {
   model?: string;
 }
 
+/** Codex exec policy decisions (prefix_rule `decision`), least restrictive first. */
+export const CODEX_RULE_DECISIONS = ["allow", "prompt", "forbidden"] as const;
+export type CodexRuleDecision = (typeof CODEX_RULE_DECISIONS)[number];
+
+/** One Codex `prefix_rule`: the command's first words, matched as an exact prefix of its arguments. */
+export interface CodexExecRule {
+  pattern: string[];
+  decision: CodexRuleDecision;
+  justification?: string;
+}
+
+/** Codex hook events (Codex hooks documentation, 2026-12), most used first. */
+export const CODEX_HOOK_EVENTS: readonly string[] = [
+  "PreToolUse",
+  "PostToolUse",
+  "UserPromptSubmit",
+  "Stop",
+  "SessionStart",
+  "SessionEnd",
+  "PermissionRequest",
+  "SubagentStart",
+  "SubagentStop",
+  "PreCompact",
+  "PostCompact",
+  "PreModelRequest",
+  "PostModelRequest",
+  "Interrupt",
+];
+
 /**
  * General Claude Code settings.json values managed by Kitroom. A missing value
  * means the key is not set (Claude Code's default).

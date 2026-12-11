@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "@kitroom/model";
-import type { AppSettings, BundleImportPlan, Overview, UpdateInfo, WriteScope } from "../../shared/api";
+import type { AppSettings, BundleChoices, BundleImportPlan, Overview, UpdateInfo, WriteScope } from "../../shared/api";
 import { ItemDetail } from "./components/ItemDetail";
 import { ItemList } from "./components/ItemList";
 import { ExportDialog } from "./components/ExportDialog";
@@ -8,7 +8,9 @@ import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SupportTable } from "./components/SupportTable";
 import { ParityDialog } from "./components/ParityDialog";
+import { UsageDialog } from "./components/UsageDialog";
 import { ProfilesDialog } from "./components/ProfilesDialog";
+import { StandardDialog } from "./components/StandardDialog";
 import { SOURCE_CHANGED } from "./apply-flow";
 import { errorText, makeShortPath } from "./format";
 import { I18nProvider, resolveLanguage, useLang, useT } from "./i18n";
@@ -61,10 +63,24 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [showSettings, setShowSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [parity, setParity] = useState(false);
+  const [usage, setUsage] = useState(false);
   const [profiles, setProfiles] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bundleNote, setBundleNote] = useState<string | null>(null);
-  const [importing, setImporting] = useState<{ id: string; plan: BundleImportPlan } | null>(null);
+  const [importing, setImporting] = useState<{ id: string; plan: BundleImportPlan; choices?: BundleChoices; standard?: boolean } | null>(null);
+  const [standard, setStandard] = useState(false);
+
+  async function openStandard() {
+    try {
+      const opened = await window.kitroom.openStandard();
+      if (opened) {
+        setStandard(false);
+        setImporting({ ...opened, standard: true });
+      }
+    } catch (e) {
+      setBundleNote(errorText(e));
+    }
+  }
 
   async function openBundle() {
     try {
@@ -248,7 +264,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       {error && <div className="border-b border-red-900 bg-red-950/50 px-4 py-2 text-xs text-red-300">{error}</div>}
 
       {(view === "agents" || view === "skills" || view === "rules" || view === "mcp" || view === "claude" || view === "codex") && (
-        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} onProfiles={() => setProfiles(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
+        <ScopeBar scope={scope} project={project ?? null} shortPath={homePath} onChange={changeScope} onExport={() => setExporting(true)} onImport={openBundle} onParity={() => setParity(true)} onUsage={() => setUsage(true)} onProfiles={() => setProfiles(true)} onStandard={() => setStandard(true)} note={bundleNote} onDismissNote={() => setBundleNote(null)} />
       )}
       {/* Keyed by scope and project so each one loads its own list. */}
       {view === "agents" && <ManagedView key={`agent-${scope}-${project}-${sourceEpoch}`} kind="agent" shortPath={homePath} />}
@@ -348,6 +364,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
           }}
         />
       )}
+      {usage && <UsageDialog scope={scope} onClose={() => setUsage(false)} />}
       {parity && (
         <ParityDialog
           scope={scope}
@@ -360,15 +377,35 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
           }}
         />
       )}
+      {standard && (
+        <StandardDialog
+          scope={scope}
+          onChoose={openStandard}
+          onOpened={(opened) => {
+            setStandard(false);
+            setImporting({ ...opened, standard: true });
+          }}
+          onClose={(changed) => {
+            setStandard(false);
+            if (changed) {
+              setBundleNote(t("standard.stopped"));
+              window.dispatchEvent(new Event(SOURCE_CHANGED));
+            }
+          }}
+        />
+      )}
       {importing && (
         <ImportDialog
           id={importing.id}
           initial={importing.plan}
+          initialChoices={importing.choices}
+          standard={importing.standard}
           scope={scope}
           onClose={() => setImporting(null)}
           onImported={(n) => {
+            const adopted = importing.standard;
             setImporting(null);
-            setBundleNote(t("bundle.imported", { n }));
+            setBundleNote(t(adopted ? "standard.adopted" : "bundle.imported", { n }));
             window.dispatchEvent(new Event(SOURCE_CHANGED));
           }}
         />
@@ -393,7 +430,9 @@ function ScopeBar({
   onExport,
   onImport,
   onParity,
+  onUsage,
   onProfiles,
+  onStandard,
   note,
   onDismissNote,
 }: {
@@ -404,7 +443,9 @@ function ScopeBar({
   onExport(): void;
   onImport(): void;
   onParity(): void;
+  onUsage(): void;
   onProfiles(): void;
+  onStandard(): void;
   /** Result of the last bundle export / import, shown until dismissed. */
   note: string | null;
   onDismissNote(): void;
@@ -439,8 +480,14 @@ function ScopeBar({
       <button className={`btn shrink-0 py-0.5 text-xs ${note ? "" : "ml-auto"}`} onClick={onProfiles}>
         {t("profiles.button")}
       </button>
+      <button className="btn shrink-0 py-0.5 text-xs" onClick={onStandard}>
+        {t("standard.button")}
+      </button>
       <button className="btn shrink-0 py-0.5 text-xs" onClick={onParity}>
         {t("parity.button")}
+      </button>
+      <button className="btn shrink-0 py-0.5 text-xs" onClick={onUsage}>
+        {t("usage.button")}
       </button>
       <button className="btn shrink-0 py-0.5 text-xs" onClick={onImport}>
         {t("bundle.importButton")}

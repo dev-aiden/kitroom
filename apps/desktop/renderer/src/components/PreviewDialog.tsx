@@ -81,6 +81,33 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
                       {w.project && <p className="mt-1">{t("preview.hookCommandsProject")}</p>}
                     </div>
                   );
+                case "codex-hook-commands":
+                  return (
+                    <div key={w.kind}>
+                      <p>{t("preview.codexHookCommands")}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {w.commands.map((c, i) => (
+                          <li key={i} className="break-all font-mono">
+                            {c.event}: {c.command}
+                          </li>
+                        ))}
+                      </ul>
+                      {w.project && <p className="mt-1">{t("preview.codexHookCommandsProject")}</p>}
+                    </div>
+                  );
+                case "codex-allow-rules":
+                  return (
+                    <div key={w.kind}>
+                      <p>{t("preview.codexAllowRules")}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {w.commands.map((c) => (
+                          <li key={c} className="break-all font-mono">
+                            {c}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
                 case "permission-mode":
                   return <p key={w.kind}>{t("preview.permissionMode", { mode: w.mode })}</p>;
                 case "project-settings-env":
