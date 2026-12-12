@@ -138,6 +138,42 @@ function sourceLabel(v: unknown): string {
   return raw.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@\s]*@/i, "$1").replace(/\?.*$/, "");
 }
 
+/**
+ * Plugins a marketplace's catalog lists (names and descriptions). Read only from
+ * the copy Claude Code keeps under the plugins root, or from the folder the user
+ * added as a local marketplace.
+ */
+async function catalogOf(r: Reader, m: Json, root: string): Promise<{ name: string; description?: string }[]> {
+  const location = text(m.installLocation);
+  if (!location) return [];
+  const dir = resolve(location);
+  const local = isObject(m.source) && m.source.source === "directory" && typeof m.source.path === "string" && resolve(m.source.path) === dir;
+  if (!inside(dir, root) && !local) return [];
+  const catalog = await r.json(join(dir, ".claude-plugin", "marketplace.json"));
+  const list = isObject(catalog) && Array.isArray(catalog.plugins) ? catalog.plugins : [];
+  const out: { name: string; description?: string }[] = [];
+  for (const p of list) {
+    if (!isObject(p) || !text(p.name)) continue;
+    out.push({ name: text(p.name)!, ...(text(p.description) ? { description: text(p.description)!.slice(0, 300) } : {}) });
+  }
+  return out.slice(0, 500).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The source to add a known marketplace again (undo of removing it), or null
+ * when it cannot be given back safely (credentials in the URL, unknown shape).
+ */
+export async function marketplaceSource(ctx: PathContext, name: string): Promise<string | null> {
+  const r = new Reader();
+  const known = await r.json(claudePaths(ctx).global.knownMarketplaces);
+  const m = isObject(known) ? known[name] : undefined;
+  if (!isObject(m) || !isObject(m.source)) return null;
+  const s = m.source;
+  const value = s.source === "github" ? text(s.repo) : s.source === "git" || s.source === "url" ? text(s.url) : s.source === "directory" || s.source === "file" ? text(s.path) : undefined;
+  if (!value || /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*@/i.test(value)) return null;
+  return value;
+}
+
 /** The enabledPlugins value that applies, from the highest settings file that names the plugin. */
 async function enabledMap(r: Reader, ctx: PathContext): Promise<Map<string, ClaudePlugin["enabled"]>> {
   const paths = claudePaths(ctx);
@@ -183,19 +219,19 @@ export async function readClaudePlugins(ctx: PathContext): Promise<ClaudePluginR
   plugins.sort((a, b) => a.id.localeCompare(b.id));
 
   const known = await r.json(g.knownMarketplaces);
-  const marketplaces: ClaudeMarketplace[] = Object.entries(isObject(known) ? known : {})
-    .filter(([, v]) => isObject(v))
-    .map(([name, v]) => {
-      const m = v as Json;
-      return {
-        name,
-        source: sourceLabel(m.source),
-        ...(text(m.lastUpdated) ? { lastUpdated: text(m.lastUpdated) } : {}),
-        ...(typeof m.autoUpdate === "boolean" ? { autoUpdate: m.autoUpdate } : {}),
-        installed: plugins.filter((p) => p.marketplace === name).length,
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const marketplaces: ClaudeMarketplace[] = [];
+  for (const [name, v] of Object.entries(isObject(known) ? known : {})) {
+    if (!isObject(v)) continue;
+    marketplaces.push({
+      name,
+      source: sourceLabel(v.source),
+      ...(text(v.lastUpdated) ? { lastUpdated: text(v.lastUpdated) } : {}),
+      ...(typeof v.autoUpdate === "boolean" ? { autoUpdate: v.autoUpdate } : {}),
+      installed: plugins.filter((p) => p.marketplace === name).length,
+      available: await catalogOf(r, v, root),
+    });
+  }
+  marketplaces.sort((a, b) => a.name.localeCompare(b.name));
 
   return { root, plugins, marketplaces, issues: r.issues };
 }

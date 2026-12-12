@@ -65,7 +65,14 @@ test("lists plugins with what they bring, enabled state and marketplaces", async
   await put(join(plugins, "known_marketplaces.json"), {
     acme: { source: { source: "github", repo: "acme/plugins" }, installLocation: join(plugins, "marketplaces", "acme"), lastUpdated: "2026-12-10", autoUpdate: true },
     priv: { source: { source: "git", url: "https://user:SECRET@git.example.com/p.git?x=1" } },
+    away: { source: { source: "git", url: "https://x.example/m.git" }, installLocation: join(root, "outside") },
   });
+  // The catalog of a marketplace Claude Code keeps under the plugins root; one outside it is not opened.
+  await put(join(plugins, "marketplaces", "acme", ".claude-plugin", "marketplace.json"), {
+    name: "acme",
+    plugins: [{ name: "lint", description: "Lints", source: "./lint" }, { name: "deploy-tools", source: "./d" }, { nope: 1 }],
+  });
+  await put(join(root, "outside", ".claude-plugin", "marketplace.json"), { plugins: [{ name: "hidden" }] });
 
   const r = await readClaudePlugins(ctx);
   assert.deepEqual(r.plugins.map((p) => p.id), ["deploy-tools@acme", "elsewhere@local", "gone@acme"]);
@@ -88,8 +95,16 @@ test("lists plugins with what they bring, enabled state and marketplaces", async
   assert.doesNotMatch(JSON.stringify(r), /secret-cmd|SECRET|TOKEN/);
 
   assert.deepEqual(r.marketplaces, [
-    { name: "acme", source: "acme/plugins", lastUpdated: "2026-12-10", autoUpdate: true, installed: 2 },
-    { name: "priv", source: "https://git.example.com/p.git", installed: 0 },
+    {
+      name: "acme",
+      source: "acme/plugins",
+      lastUpdated: "2026-12-10",
+      autoUpdate: true,
+      installed: 2,
+      available: [{ name: "deploy-tools" }, { name: "lint", description: "Lints" }],
+    },
+    { name: "away", source: "https://x.example/m.git", installed: 0, available: [] },
+    { name: "priv", source: "https://git.example.com/p.git", installed: 0, available: [] },
   ]);
 });
 

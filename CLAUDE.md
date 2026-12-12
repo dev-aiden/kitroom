@@ -198,7 +198,15 @@
 - 출처(공식 문서): 플러그인 루트(`~/.claude/plugins` 또는 `$CLAUDE_CODE_PLUGIN_CACHE_DIR`)의 `installed_plugins.json`(설치마다 scope·installPath·version)·`known_marketplaces.json`(source·lastUpdated·autoUpdate), settings.json `enabledPlugins`(user < project < local, 높은 쪽이 이김), 설치 폴더의 `.claude-plugin/plugin.json`과 기본 폴더. 문서가 필드 이름만 주고 파일 모양은 주지 않아 방어적으로 읽는다
 - 구성 요소는 이름만: skills(목록 경로는 기본 폴더에 더함), commands·agents·outputStyles(목록 경로가 기본을 대체, commands 객체는 키), hooks(이벤트 이름)·mcpServers(서버 이름, 명령·env 값은 읽지 않음)는 기본 파일과 합친다. 플러그인 밖으로 나가는 경로는 버림
 - 플러그인 루트 밖의 설치 폴더는 열지 않음(`problem: "outside"`). 마켓플레이스 출처 URL의 사용자 정보·쿼리는 지움. `known_marketplaces_claudeai.json`은 읽지 않음
-- 화면은 한눈에 보기의 "플러그인" 탭(Claude Code가 감지될 때만). 바꾸는 기능은 없고 `/plugin`·`claude plugin` 안내만 (#6·#7에서 공식 CLI로)
+- 화면은 한눈에 보기의 "플러그인" 탭(Claude Code가 감지될 때만). 지금 고른 프로젝트 기준으로 읽는다(project·local 설정 포함)
+- 마켓플레이스 목록(`available`)은 `<installLocation>/.claude-plugin/marketplace.json`의 이름·설명만. 플러그인 루트 안이거나 사용자가 추가한 로컬 폴더(`directory` 출처와 같은 경로)일 때만 연다
+
+### 플러그인 바꾸기 (`packages/adapters/claude/plugin-ops.ts`, #6·#7) — 공식 CLI로만
+- Kitroom은 플러그인 파일을 직접 쓰지 않는다. 바꾸기마다 `claude plugin …` 명령 하나(`packages/model/plugin-command.ts`): install·uninstall·enable·disable·update(`--scope user|project|local`), marketplace add·remove·update. 항상 `--json`, `-y`·`--accept-command`는 절대 붙이지 않는다 — 마켓플레이스가 설치 명령을 선언한 플러그인은 CLI가 거부하고 Kitroom은 `/plugin`으로 안내. uninstall은 항상 `--keep-data`(다시 설치하는 되돌리기가 같은 데이터를 씀)
+- 흐름: 계획(명령 그대로·실행 위치(project·local은 프로젝트 폴더)·바뀔 수 있는 파일(그 범위 settings·`installed_plugins.json`·`known_marketplaces.json`)·되돌리기 명령) → 확인 → 그 파일 백업(`~/.kitroom/backups/plugins/<id>/`) → 실행 → 기록(`~/.kitroom/plugins/history.json`, 50개). 계획은 메인이 들고 있고 렌더러는 id로만 실행(인자를 바꿀 수 없음)
+- 되돌리기 = 반대 명령: install↔uninstall, enable↔disable, marketplace add → CLI가 알려 준 이름으로 remove, remove → `known_marketplaces.json`의 원래 출처로 사용자 범위 add(URL에 인증 정보가 있으면 되돌리기 없음). update는 되돌리기 없음(다운그레이드 없음)
+- 입력 검사: 플러그인은 `이름@마켓플레이스`, 출처는 공백·셸 문자 없음(Windows는 .cmd shim이 cmd.exe를 거침)·`-`로 시작 금지·URL 인증 정보 거부
+- Claude Code 세션 안에서도 plugin 명령은 동작함(확인). Claude Code 2.1.346으로 가짜 HOME·로컬 마켓플레이스에서 명령·`--json` 출력·파일 변화를 확인함
 
 ### 적용 범위 (`packages/adapters/scope-map.ts`, #8·#9) — 읽기 전용
 - 행 = 스킬·에이전트·MCP(이름), 열 = 전역 + 프로젝트. 프로젝트는 Kitroom이 관리한 적 있는 것(`~/.kitroom/projects/*/project.json`, 프로젝트 범위를 처음 쓸 때 생김) + 지금 고른 것. 폴더가 없으면 숫자만 알림

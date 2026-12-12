@@ -1,6 +1,6 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
 import type { StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { ClaudePluginReport, CodexExecRule, ProjectOff, ProjectOffChange, ReloadAdvice, ScopeMap, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { ClaudePluginReport, CodexExecRule, PluginOp, PluginOpPlan, PluginOpRecord, ProjectOff, ProjectOffChange, ReloadAdvice, ScopeMap, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
 export type { StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
@@ -137,6 +137,13 @@ export interface KitroomApi {
   checkMcp(): Promise<McpProblem[]>;
   /** Installed Claude Code plugins and known marketplaces, read-only (names only). */
   getClaudePlugins(): Promise<ClaudePluginReport>;
+  /** Plans one `claude plugin …` command (#6, #7). Nothing runs until runPluginOp(plan.id). */
+  planPluginOp(op: PluginOp): Promise<PluginOpPlan>;
+  /** Plans the undo of a recorded plugin change (its opposite command). */
+  planPluginUndo(recordId: string): Promise<PluginOpPlan>;
+  /** Runs a plan made in the main process (backs up the files first). */
+  runPluginOp(planId: string): Promise<PluginOpRecord>;
+  getPluginHistory(): Promise<PluginOpRecord[]>;
   /** Where skills, agents and MCP servers apply: globally and in each project Kitroom has opened (names only). */
   getScopeMap(tools: ToolId[]): Promise<ScopeMap>;
   /** What Kitroom's copy for the chosen project turns off (#10). */
@@ -329,6 +336,10 @@ export const IPC = {
   unmanageMcp: "forge:unmanage-mcp",
   checkMcp: "forge:check-mcp",
   getClaudePlugins: "forge:get-claude-plugins",
+  planPluginOp: "forge:plan-plugin-op",
+  planPluginUndo: "forge:plan-plugin-undo",
+  runPluginOp: "forge:run-plugin-op",
+  getPluginHistory: "forge:get-plugin-history",
   getScopeMap: "forge:get-scope-map",
   getProjectOff: "forge:get-project-off",
   setProjectOff: "forge:set-project-off",

@@ -526,10 +526,51 @@ export interface ClaudeMarketplace {
   autoUpdate?: boolean;
   /** Installed plugins from this marketplace. */
   installed: number;
+  /** Plugins its catalog (`.claude-plugin/marketplace.json`) lists: names and descriptions only. */
+  available: { name: string; description?: string }[];
+}
+
+/** Settings scope a plugin command acts on: user = everywhere, project = shared .claude/settings.json, local = settings.local.json. */
+export type PluginScope = "user" | "project" | "local";
+export const PLUGIN_SCOPES: readonly PluginScope[] = ["user", "project", "local"];
+
+/** One change made with the official `claude plugin` CLI (#6, #7). */
+export type PluginOp =
+  | { kind: "install" | "uninstall" | "enable" | "disable" | "update"; plugin: string; scope: PluginScope }
+  | { kind: "marketplaceAdd"; source: string; scope: PluginScope }
+  | { kind: "marketplaceRemove" | "marketplaceUpdate"; name: string };
+
+/** What a plugin command will do, shown before it runs. */
+export interface PluginOpPlan {
+  id: string;
+  op: PluginOp;
+  /** The command as it will run, for display (`claude plugin …`). */
+  command: string;
+  /** Folder it runs in: the project for project / local scope. */
+  cwd: string;
+  /** Files the command may change; Kitroom backs them up first. */
+  files: string[];
+  /** How undo works: the opposite command, or none. */
+  reverse: PluginOp | null;
+  /** Things to know: `restart`, `team` (shared project file), `no-undo-update`, `keep-data`, `readd-user`. */
+  notes: string[];
+}
+
+export interface PluginOpRecord {
+  id: string;
+  at: string;
+  op: PluginOp;
+  command: string;
+  reverse: PluginOp | null;
+  /** The project for project / local scope. */
+  project?: string;
+  undoneAt?: string;
 }
 
 export interface ClaudePluginReport {
   root: string;
+  /** The project chosen now (its settings count for on / off), if any. */
+  project?: string;
   plugins: ClaudePlugin[];
   marketplaces: ClaudeMarketplace[];
 }
@@ -584,3 +625,4 @@ export interface ProjectOffChange {
   name: string;
   off: boolean;
 }
+export * from "./plugin-command";

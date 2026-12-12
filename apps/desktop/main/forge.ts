@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, reloadAdvice, type ToolId, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, reloadAdvice, type PluginOpPlan, type ToolId, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -53,6 +53,12 @@ import {
   planBundleImport,
   checkMcpServers,
   readClaudePlugins,
+  markPluginUndone,
+  planPluginOp,
+  planPluginUndo,
+  readPluginHistory,
+  runPluginOp,
+  type PluginCliRunner,
   readProjectOff,
   setProjectOff,
   reloadKindOf,
@@ -148,6 +154,43 @@ const utilityRunner: WorkerRunner = ({ env, cwd }) =>
   });
 
 /** Runs the official Claude Code CLI found on PATH, or null if it is not installed. */
+/** Installs fetch repositories: give them longer than other CLI calls. */
+const PLUGIN_TIMEOUT_MS = 10 * 60_000;
+
+/** `claude plugin …` with its exit code and output (no stdin: nothing to confirm interactively). */
+async function pluginRunner(): Promise<PluginCliRunner | null> {
+  const binary = await findCli("claude");
+  if (!binary) return null;
+  const env = await cliEnv();
+  return (args, cwd) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(binary, args, {
+        env,
+        cwd,
+        stdio: ["ignore", "pipe", "pipe"],
+        // npm installs a .cmd shim on Windows; arguments are checked to hold no shell characters.
+        shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(binary),
+        windowsHide: true,
+      });
+      let stdout = "";
+      let stderr = "";
+      const timer = setTimeout(() => {
+        child.kill();
+        reject(new Error(`claude ${args.slice(0, 3).join(" ")} timed out`));
+      }, PLUGIN_TIMEOUT_MS);
+      child.stdout.on("data", (d) => (stdout += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      child.on("exit", (code) => {
+        clearTimeout(timer);
+        resolve({ code: code ?? 1, stdout: stdout.slice(-100_000), stderr: stderr.slice(-10_000) });
+      });
+    });
+}
+
 async function claudeRunner(): Promise<ClaudeCliRunner | null> {
   const binary = await findCli("claude");
   if (!binary) return null;
@@ -390,10 +433,39 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     return result;
   });
   // Looks commands up on the login shell's PATH; only server names and problem kinds go back.
+  // Plugins (#5–#7): read and changed for the chosen project (its settings count), whatever the write scope.
+  const pluginCtx = (): PathContext => ({ home: homedir(), project: currentProject() ?? "", env: process.env });
   handle(IPC.getClaudePlugins, async () => {
-    const { root, plugins, marketplaces } = await readClaudePlugins(ctx());
-    return { root, plugins, marketplaces };
+    const c = pluginCtx();
+    const { root, plugins, marketplaces } = await readClaudePlugins(c);
+    return { root, plugins, marketplaces, ...(c.project ? { project: c.project } : {}) };
   });
+  const pluginPlans = new Map<string, { plan: PluginOpPlan; ctx: PathContext; undoOf?: string; at: number }>();
+  const keepPlan = (plan: PluginOpPlan, c: PathContext, undoOf?: string) => {
+    for (const [id, p] of pluginPlans) if (Date.now() - p.at > 30 * 60_000) pluginPlans.delete(id);
+    pluginPlans.set(plan.id, { plan, ctx: c, undoOf, at: Date.now() });
+    return plan;
+  };
+  handle(IPC.planPluginOp, async (op: unknown) => {
+    const c = pluginCtx();
+    return keepPlan(await planPluginOp(c, op), c);
+  });
+  handle(IPC.planPluginUndo, async (id: unknown) => {
+    const c = pluginCtx();
+    const plan = await planPluginUndo(c, String(id));
+    return keepPlan(plan, { ...c, project: plan.cwd === c.home ? c.project : plan.cwd }, String(id));
+  });
+  handle(IPC.runPluginOp, async (planId: unknown) => {
+    const entry = pluginPlans.get(String(planId));
+    if (!entry) throw new Error("This plan expired. Plan the change again.");
+    pluginPlans.delete(String(planId));
+    const run = await pluginRunner();
+    if (!run) throw new Error("Claude Code CLI was not found.");
+    const record = await runPluginOp(entry.ctx, entry.plan, run);
+    if (entry.undoOf) await markPluginUndone(entry.ctx, entry.undoOf);
+    return record;
+  });
+  handle(IPC.getPluginHistory, () => readPluginHistory(pluginCtx()));
   handle(IPC.getScopeMap, async (tools: unknown) => {
     const ids = Array.isArray(tools) ? tools.filter((t): t is ToolId => typeof t === "string" && t in READERS) : [];
     const chosen = currentProject();

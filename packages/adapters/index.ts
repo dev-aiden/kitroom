@@ -147,3 +147,4 @@ export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./wr
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";
 export { claudeProjectFolder, mcpServerOf, readUsage, type ToolUsage, type UsageEntry, type UsageReport } from "./usage";
 export { readProjectOff, setProjectOff } from "./write/project-off";
+export { markPluginUndone, planPluginOp, planPluginUndo, readPluginHistory, runPluginOp, type PluginCliRunner } from "./claude/plugin-ops";
