@@ -194,6 +194,12 @@
 - 지금 범위에서 Claude Code·Codex가 다음 적용 뒤 갖게 될 에이전트·스킬·규칙·MCP 수와 한쪽에만 있는 항목. Kitroom 항목은 `targets`, 관리 밖은 도구 파일(claude.ai 동기화 스킬·옛 `~/.codex/skills` 제외)
 - 맞추기는 대상 도구만 더한다. 관리 밖 항목은 그 항목만 가져온 뒤(`importAgents/importSkills`의 `only`), 규칙은 `importRule`, MCP는 적용이 목록 전체를 바꾸므로 `importMcp`로 전부 가져온 뒤. 메인은 새 보고서에서 다시 찾아 한쪽에만 있는 항목만 받는다
 
+### 플러그인 보기 (`packages/adapters/claude/plugins.ts`, #5) — 읽기 전용
+- 출처(공식 문서): 플러그인 루트(`~/.claude/plugins` 또는 `$CLAUDE_CODE_PLUGIN_CACHE_DIR`)의 `installed_plugins.json`(설치마다 scope·installPath·version)·`known_marketplaces.json`(source·lastUpdated·autoUpdate), settings.json `enabledPlugins`(user < project < local, 높은 쪽이 이김), 설치 폴더의 `.claude-plugin/plugin.json`과 기본 폴더. 문서가 필드 이름만 주고 파일 모양은 주지 않아 방어적으로 읽는다
+- 구성 요소는 이름만: skills(목록 경로는 기본 폴더에 더함), commands·agents·outputStyles(목록 경로가 기본을 대체, commands 객체는 키), hooks(이벤트 이름)·mcpServers(서버 이름, 명령·env 값은 읽지 않음)는 기본 파일과 합친다. 플러그인 밖으로 나가는 경로는 버림
+- 플러그인 루트 밖의 설치 폴더는 열지 않음(`problem: "outside"`). 마켓플레이스 출처 URL의 사용자 정보·쿼리는 지움. `known_marketplaces_claudeai.json`은 읽지 않음
+- 화면은 한눈에 보기의 "플러그인" 탭(Claude Code가 감지될 때만). 바꾸는 기능은 없고 `/plugin`·`claude plugin` 안내만 (#6·#7에서 공식 CLI로)
+
 ### 도구 비교표 (`packages/model/support.ts`, #34)
 - 한눈에 보기의 "도구 비교" 탭. 기능 × 도구마다 지원 수준(`yes`/`partial`/`no`/`unknown`)과 Kitroom이 하는 일(`write`/`move`/`read`). 확인하지 않은 것은 `unknown`("확인 안 됨")으로 두고 추측하지 않는다
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다

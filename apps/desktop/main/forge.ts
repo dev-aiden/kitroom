@@ -52,6 +52,7 @@ import {
   parseBundle,
   planBundleImport,
   checkMcpServers,
+  readClaudePlugins,
   moveMcpSecretsToEnv,
   codexLoss,
   listImportConflicts,
@@ -383,6 +384,10 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     return result;
   });
   // Looks commands up on the login shell's PATH; only server names and problem kinds go back.
+  handle(IPC.getClaudePlugins, async () => {
+    const { root, plugins, marketplaces } = await readClaudePlugins(ctx());
+    return { root, plugins, marketplaces };
+  });
   handle(IPC.checkMcp, async () => {
     const c = ctx();
     const list = await readManagedMcp(c);

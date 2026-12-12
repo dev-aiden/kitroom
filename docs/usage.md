@@ -261,6 +261,7 @@ The Agents, Skills and MCP lists then mark items from the standard: **Standard**
   - `claude.ai` — skills synced from claude.ai (never touched by the app).
 - Type in the filter box to search by name or description.
 - **Compare tools** (right end of the tool tabs) shows, for each feature (rules, agents, skills, commands, MCP, hooks, permissions, output styles, keybindings), whether each shown tool supports it (`Supported` / `Partly` / `Not checked`) and what Kitroom does with it (writes it, moves it into skills, or only shows it here), with a note where tools differ. `Not checked` means Kitroom has not looked, not that the tool lacks it.
+- **Plugins** (shown when Claude Code is detected) lists the Claude Code plugins installed on this computer and the marketplaces they come from. Pick a plugin to see whether it is on or off and which settings file says so (your user settings, the project settings or the project's local settings, when a project is chosen), where it is installed (for you, or for a project), and what it brings by name: skills, commands and agents (called as `plugin:name`), MCP servers, hook events and output styles. This view only reads: install, remove and turn plugins on or off with `/plugin` in Claude Code or the `claude plugin` command. Kitroom reads `~/.claude/plugins/installed_plugins.json`, `known_marketplaces.json` and each plugin's own folder, and never opens an install folder outside `~/.claude/plugins` (or `$CLAUDE_CODE_PLUGIN_CACHE_DIR`).
 
 ### 6-2. Start from a template
 

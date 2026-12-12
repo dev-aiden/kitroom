@@ -43,6 +43,7 @@ const api: KitroomApi = {
   importMcp: () => ipcRenderer.invoke(IPC.importMcp),
   unmanageMcp: () => ipcRenderer.invoke(IPC.unmanageMcp),
   checkMcp: () => ipcRenderer.invoke(IPC.checkMcp),
+  getClaudePlugins: () => ipcRenderer.invoke(IPC.getClaudePlugins),
   moveMcpSecrets: (name: string) => ipcRenderer.invoke(IPC.moveMcpSecrets, name),
   codexLoss: () => ipcRenderer.invoke(IPC.codexLoss),
   importConflicts: () => ipcRenderer.invoke(IPC.importConflicts),

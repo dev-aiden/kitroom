@@ -8,6 +8,7 @@ import type { PathContext } from "./types";
 
 export { readAntigravity } from "./antigravity/read";
 export { readClaude } from "./claude/read";
+export { readClaudePlugins } from "./claude/plugins";
 export { readCodex } from "./codex/read";
 export { readCopilot } from "./copilot/read";
 export { scan, TOOLS, type ScanResult, type ScanEntry, type ToolSummary } from "./scan";

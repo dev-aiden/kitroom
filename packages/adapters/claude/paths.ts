@@ -14,6 +14,11 @@ export function claudeUserJson(ctx: PathContext): string {
     : join(ctx.home, ".claude.json");
 }
 
+/** Plugin files and state records: ~/.claude/plugins, or $CLAUDE_CODE_PLUGIN_CACHE_DIR (code.claude.com/docs/en/plugins/loading). */
+export function claudePluginsRoot(ctx: PathContext): string {
+  return ctx.env.CLAUDE_CODE_PLUGIN_CACHE_DIR ?? join(claudeConfigDir(ctx), "plugins");
+}
+
 export function claudePaths(ctx: PathContext) {
   const g = claudeConfigDir(ctx);
   const p = ctx.project;
@@ -31,7 +36,11 @@ export function claudePaths(ctx: PathContext) {
       settings: join(g, "settings.json"),
       outputStylesDir: join(g, "output-styles"),
       keybindings: join(g, "keybindings.json"),
-      installedPlugins: join(g, "plugins", "installed_plugins.json"),
+      pluginsRoot: claudePluginsRoot(ctx),
+      /** Each install with its scope, installPath and version (docs give the fields, not the file's shape). */
+      installedPlugins: join(claudePluginsRoot(ctx), "installed_plugins.json"),
+      /** Each fetched marketplace with its source, installLocation, lastUpdated and autoUpdate. */
+      knownMarketplaces: join(claudePluginsRoot(ctx), "known_marketplaces.json"),
       /** unverified path: session transcripts (`<project-dir>/<session>.jsonl`); read only for usage counts (#46), never their text. */
       transcriptsDir: join(g, "projects"),
     },

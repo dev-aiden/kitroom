@@ -468,3 +468,61 @@ export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
 export * from "./keybindings";
 export * from "./permission-check";
 export * from "./model-hint";
+
+// ---------------------------------------------------------------------------
+// Claude Code plugins (read-only view, #5)
+
+export type ClaudePluginScope = "user" | "project" | "local" | "managed" | (string & {});
+
+export interface ClaudePluginInstall {
+  scope: ClaudePluginScope;
+  version?: string;
+  /** For project and local installs: the project the install belongs to. */
+  projectPath?: string;
+  installPath: string;
+}
+
+/** What a plugin brings, by name only (no file contents, no MCP values). */
+export interface ClaudePluginComponents {
+  skills: string[];
+  commands: string[];
+  agents: string[];
+  /** Hook event names. */
+  hooks: string[];
+  mcpServers: string[];
+  outputStyles: string[];
+}
+
+export interface ClaudePlugin {
+  /** `name@marketplace`, as Claude Code records it. */
+  id: string;
+  name: string;
+  marketplace: string;
+  description?: string;
+  version?: string;
+  installs: ClaudePluginInstall[];
+  /**
+   * The enabledPlugins value that applies here (the highest settings file that
+   * names the plugin), with the scope it came from. null = no settings file names it.
+   */
+  enabled: { value: boolean; from: "user" | "project" | "local" } | null;
+  components: ClaudePluginComponents | null;
+  /** Why components could not be read (e.g. the install folder is gone). */
+  problem?: "missing" | "outside";
+}
+
+export interface ClaudeMarketplace {
+  name: string;
+  /** A short source label: `owner/repo`, a git URL, a URL or a local path. */
+  source: string;
+  lastUpdated?: string;
+  autoUpdate?: boolean;
+  /** Installed plugins from this marketplace. */
+  installed: number;
+}
+
+export interface ClaudePluginReport {
+  root: string;
+  plugins: ClaudePlugin[];
+  marketplaces: ClaudeMarketplace[];
+}

@@ -7,6 +7,7 @@ import { ExportDialog } from "./components/ExportDialog";
 import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SupportTable } from "./components/SupportTable";
+import { PluginsView } from "./components/PluginsView";
 import { ParityDialog } from "./components/ParityDialog";
 import { UsageDialog } from "./components/UsageDialog";
 import { ProfilesDialog } from "./components/ProfilesDialog";
@@ -62,6 +63,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [view, setView] = useState<View>("overview");
   const [showSettings, setShowSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [showPlugins, setShowPlugins] = useState(false);
   const [parity, setParity] = useState(false);
   const [usage, setUsage] = useState(false);
   const [profiles, setProfiles] = useState(false);
@@ -293,9 +295,9 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
               return (
                 <button
                   key={x.id}
-                  onClick={() => (setToolId(x.id), setSelectedId(null), setComparing(false))}
+                  onClick={() => (setToolId(x.id), setSelectedId(null), setComparing(false), setShowPlugins(false))}
                   className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-                    active && !comparing ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
+                    active && !comparing && !showPlugins ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
                   {x.label}
@@ -303,10 +305,20 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
                 </button>
               );
             })}
+            {claudeShown && (
+              <button
+                onClick={() => (setShowPlugins(true), setComparing(false))}
+                className={`-mb-px ml-auto border-b-2 px-3 py-2 text-sm ${
+                  showPlugins ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
+                }`}
+              >
+                {t("plugins.tab")}
+              </button>
+            )}
             {visibleTools.length > 0 && (
               <button
-                onClick={() => setComparing(true)}
-                className={`-mb-px ml-auto border-b-2 px-3 py-2 text-sm ${
+                onClick={() => (setComparing(true), setShowPlugins(false))}
+                className={`-mb-px ${claudeShown ? "" : "ml-auto "}border-b-2 px-3 py-2 text-sm ${
                   comparing ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
                 }`}
               >
@@ -324,6 +336,8 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
               <Empty>{t("overview.allDisabled")}</Empty>
             ) : comparing ? (
               <SupportTable tools={visibleTools.map((x) => x.id)} />
+            ) : showPlugins && claudeShown ? (
+              <PluginsView shortPath={homePath} />
             ) : !tool?.supported || !tool.config ? (
               <Empty>{t("overview.unsupported", { tool: tool?.label ?? "" })}</Empty>
             ) : (
