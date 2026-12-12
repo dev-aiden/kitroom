@@ -240,6 +240,12 @@
 - 예외: 표준의 git 출처(#28)는 사용자가 버튼을 누를 때만 사용자의 `git`이 그 저장소에 접속한다. 자동 확인·주기적 받아 오기는 하지 않는다
 - 예외: "저장소로 보내기"(#29)는 사용자가 diff를 보고 확인할 때만 사용자의 `git`으로 커밋 하나를 push 한다(사용자의 이름·이메일·인증 그대로, Kitroom은 읽지 않음). force push·병합 없음: 따르는 커밋 이후 브랜치가 움직였으면 거부. 태그는 거부. 보내는 내용은 제안과 같은 묶음(비밀값 `${VAR}`)
 
+### 실행 창 옆 미리보기 (`main/preview.ts`, #15)
+- 이 컴퓨터 주소만 연다(`shared/preview-url.ts`의 `isLocalUrl`: http(s)의 `localhost`·`*.localhost`·`127.0.0.0/8`·`[::1]`, 사용자 정보 있는 URL 거부. 주소창의 `0.0.0.0`은 `localhost`로). 다른 주소는 일반 브라우저가 아니게 하려고 시스템 브라우저로 넘긴다(새 창·이동), 리다이렉트는 막고 알림
+- 메인이 가진 `WebContentsView` 하나를 렌더러가 비워 둔 자리(CSS px × 확대 비율)에 올린다. 렌더러는 자리·주소·동작만 보낸다. 페이지가 없거나 오류일 때·다른 화면·설정 창이 열렸을 때는 뷰를 내린다(네이티브 뷰는 렌더러 위에 그려져 대화상자를 가림)
+- 격리: 메모리 전용 세션(`kitroom-preview`), sandbox·contextIsolation, preload·Node 없음, 권한 요청·확인 모두 거부, 다운로드 취소. 실제 앱에서 외부 링크·`file:` 이동 차단, 위치 권한 거부, `require`/`process` 없음을 확인함
+- 터미널 출력의 로컬 링크는 미리보기로, 그 밖의 링크는 기존대로 브라우저로
+
 ### 실행 창과 빌드
 - 터미널: xterm.js + node-pty. node-pty는 prebuild(macOS arm64·x64, Windows) 사용, Linux는 설치 시 빌드. macOS `spawn-helper` 실행 권한은 루트 `postinstall`(`scripts/fix-node-pty.mjs`)이 복구
 - 로그인 셸의 PATH를 가져와 CLI를 찾는다

@@ -542,8 +542,12 @@ Shortcuts (⌘ on macOS, Ctrl on Windows/Linux):
 | ⌘/Ctrl + 0 | Default text size |
 | Ctrl + Shift + C / V | (Windows/Linux) Copy / paste. Plain Ctrl+C interrupts the program. |
 
-- Click `https://…` links in the output to open them in your browser.
+- Click `https://…` links in the output to open them in your browser. Links to this computer (`http://localhost:3000` and the like) open in the preview instead.
 - When a program exits, a `Run again` button appears.
+
+**Preview** (next to `New tab`) opens a pane beside the terminal for a server running on this computer — the one `npm run dev` or a CLI session started. Type a port (`3000`) or an address (`localhost:5173/docs`), or click a localhost link in the terminal. Back, forward, reload, `↗` (open in your browser) and `</>` (developer tools) are in the address bar.
+- Only this computer's own addresses load here: `localhost`, `*.localhost`, `127.x.x.x`, `[::1]` (`0.0.0.0` becomes `localhost`). Links to other sites open in your browser.
+- The page runs in its own sandbox with a separate in-memory session: no access to the app, your files or sign-ins from anywhere else, every permission request (camera, location, notifications…) is refused, and downloads are blocked.
 
 ### 6-10. Settings
 

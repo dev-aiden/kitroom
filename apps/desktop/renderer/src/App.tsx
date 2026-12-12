@@ -282,6 +282,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
       <TerminalView
         tools={visibleTools}
         visible={view === "terminal"}
+        covered={showSettings}
         shortPath={homePath}
         fontSize={settings.terminalFontSize}
         onFontSize={(terminalFontSize) => onSettings({ ...settings, terminalFontSize })}

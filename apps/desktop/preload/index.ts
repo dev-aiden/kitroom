@@ -1,7 +1,7 @@
 // Sandboxed preload: the only bridge between the renderer and the main process.
 // Expose narrow, purpose-built functions only — never ipcRenderer itself.
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC, type KitroomApi } from "../shared/api";
+import { IPC, type KitroomApi, type PreviewState } from "../shared/api";
 
 /** Adds a main → renderer listener and returns a function that removes it. */
 function subscribe<A extends unknown[]>(channel: string, fn: (...args: A) => void): () => void {
@@ -131,6 +131,11 @@ const api: KitroomApi = {
   onTermData: (callback) => subscribe(IPC.termData, (id: number, data: string) => callback(id, data)),
   onTermExit: (callback) => subscribe(IPC.termExit, (id: number, code: number) => callback(id, code)),
   openExternal: (url) => ipcRenderer.send(IPC.openExternal, url),
+  previewOpen: (input) => ipcRenderer.invoke(IPC.previewOpen, input),
+  previewBounds: (bounds) => ipcRenderer.send(IPC.previewBounds, bounds),
+  previewAction: (action) => ipcRenderer.send(IPC.previewAction, action),
+  previewGetState: () => ipcRenderer.invoke(IPC.previewGetState),
+  onPreviewState: (callback) => subscribe(IPC.previewState, (state: PreviewState) => callback(state)),
   clipboardRead: () => ipcRenderer.invoke(IPC.clipboardRead),
   clipboardWrite: (text) => ipcRenderer.send(IPC.clipboardWrite, text),
   notifyReady: (error) => ipcRenderer.send(IPC.rendererReady, typeof error === "string" ? error : undefined),

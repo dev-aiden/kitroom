@@ -5,6 +5,8 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import { TERMINAL_FONT_SIZE, type LaunchTarget, type ToolOverview } from "../../../shared/api";
+import { isLocalUrl } from "../../../shared/preview-url";
+import { PreviewPane } from "../components/PreviewPane";
 import { errorText } from "../format";
 import { useT } from "../i18n";
 import { useTheme, type ResolvedTheme } from "../theme";
@@ -38,6 +40,9 @@ const XTERM_THEME: Record<ResolvedTheme, ITheme> = {
 
 const isMac = navigator.platform.toLowerCase().includes("mac");
 
+/** Set by the terminal view: local links clicked in a terminal open in the preview pane (#15). */
+let openInPreview: ((url: string) => void) | null = null;
+
 // One listener per channel for the whole app; output is routed to tabs by session id.
 // Output that arrives before a tab registers (right after spawn) is buffered.
 const handlers = new Map<number, (data: string) => void>();
@@ -66,6 +71,8 @@ interface Tab {
 interface Props {
   tools: ToolOverview[];
   visible: boolean;
+  /** A dialog is open over the app: the preview's native view must not cover it. */
+  covered?: boolean;
   shortPath(path: string): string;
   fontSize: number;
   onFontSize(size: number): void;
@@ -73,10 +80,22 @@ interface Props {
 
 let tabSeq = 1;
 
-export function TerminalView({ tools, visible, shortPath, fontSize, onFontSize }: Props) {
+export function TerminalView({ tools, visible, covered, shortPath, fontSize, onFontSize }: Props) {
   const t = useT();
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [active, setActive] = useState<number | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [previewRequest, setPreviewRequest] = useState<{ url: string; seq: number } | null>(null);
+
+  useEffect(() => {
+    openInPreview = (url) => {
+      setPreview(true);
+      setPreviewRequest((r) => ({ url, seq: (r?.seq ?? 0) + 1 }));
+    };
+    return () => {
+      openInPreview = null;
+    };
+  }, []);
 
   useEffect(wireOnce, []);
 
@@ -118,6 +137,15 @@ export function TerminalView({ tools, visible, shortPath, fontSize, onFontSize }
           </div>
         ))}
         <div className="ml-auto flex items-center gap-1">
+          <button
+            className={`btn ${preview ? "bg-neutral-800 text-neutral-100" : ""}`}
+            title={t("preview.toggleHint")}
+            aria-pressed={preview}
+            onClick={() => setPreview((v) => !v)}
+          >
+            {t("preview.toggle")}
+          </button>
+          <span className="mx-1 h-4 border-l border-neutral-800" />
           <span className="mr-1 text-xs text-neutral-600">{t("term.new")}:</span>
           {targets.map((x) => (
             <button
@@ -133,7 +161,8 @@ export function TerminalView({ tools, visible, shortPath, fontSize, onFontSize }
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1">
+      <div className="relative min-h-0 min-w-0 flex-1">
         {tabs.length === 0 && (
           <div className="flex h-full items-center justify-center px-8 text-center text-neutral-500">{t("term.empty")}</div>
         )}
@@ -148,6 +177,8 @@ export function TerminalView({ tools, visible, shortPath, fontSize, onFontSize }
             onRestart={() => restart(tab.key)}
           />
         ))}
+      </div>
+      {preview && <PreviewPane shown={visible && !covered} request={previewRequest} onClose={() => setPreview(false)} />}
       </div>
     </div>
   );
@@ -203,10 +234,12 @@ function TerminalPane({ target, visible, shortPath, fontSize, onFontSize, onRest
     const search = new SearchAddon();
     term.loadAddon(fit);
     term.loadAddon(search);
-    // Links open in the default browser through the main process (http/https only).
+    // Local links (a dev server this session started) open in the preview pane;
+    // other links in the default browser through the main process (http/https only).
     term.loadAddon(new WebLinksAddon((event, uri) => {
       event.preventDefault();
-      window.kitroom.openExternal(uri);
+      if (isLocalUrl(uri) && openInPreview) openInPreview(uri);
+      else window.kitroom.openExternal(uri);
     }));
     term.open(host.current!);
     termRef.current = term;

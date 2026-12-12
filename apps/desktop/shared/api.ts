@@ -302,6 +302,13 @@ export interface KitroomApi {
   onTermExit(callback: (id: number, exitCode: number) => void): () => void;
   /** Opens an http(s) link from terminal output in the default browser. */
   openExternal(url: string): void;
+  /** Preview pane (#15): loads a local address (localhost, 127.x, ::1) next to the terminal. */
+  previewOpen(input: string): Promise<PreviewState>;
+  /** Where the pane goes, in CSS pixels of the window; null hides it. */
+  previewBounds(bounds: PreviewBounds | null): void;
+  previewAction(action: "back" | "forward" | "reload" | "stop" | "external" | "devtools"): void;
+  previewGetState(): Promise<PreviewState>;
+  onPreviewState(callback: (state: PreviewState) => void): () => void;
   clipboardRead(): Promise<string>;
   clipboardWrite(text: string): void;
 
@@ -423,6 +430,28 @@ export const IPC = {
   termData: "term:data",
   termExit: "term:exit",
   openExternal: "shell:open-external",
+  previewOpen: "preview:open",
+  previewBounds: "preview:bounds",
+  previewAction: "preview:action",
+  previewGetState: "preview:get-state",
+  previewState: "preview:state",
   clipboardRead: "clipboard:read",
   clipboardWrite: "clipboard:write",
 } as const;
+
+export interface PreviewBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PreviewState {
+  url: string;
+  title: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  loading: boolean;
+  /** Why the last load failed (or the non-local address a redirect tried to reach). */
+  error?: string;
+}
