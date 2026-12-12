@@ -468,6 +468,7 @@ export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
 export * from "./keybindings";
 export * from "./permission-check";
 export * from "./model-hint";
+export * from "./reload";
 
 // ---------------------------------------------------------------------------
 // Claude Code plugins (read-only view, #5)

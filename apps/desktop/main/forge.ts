@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type ToolId, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, reloadAdvice, type ToolId, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -53,6 +53,7 @@ import {
   planBundleImport,
   checkMcpServers,
   readClaudePlugins,
+  reloadKindOf,
   buildScopeMap,
   READERS,
   moveMcpSecretsToEnv,
@@ -126,6 +127,7 @@ import {
 } from "@kitroom/adapters";
 import { IPC, type ApplyResult, type WriteScope } from "../shared/api";
 import { cliEnv, findCli, resolvedPath } from "./shell-env";
+import { runningTools } from "./terminal";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORKER = join(here, "rulesync-worker.js");
@@ -497,7 +499,14 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     previews.delete(id);
     try {
       // Applies to the scope the preview was made for, even if the UI switched since.
-      return { ok: true, manifest: summary(await apply(entry.ctx, entry.set, await runners())) };
+      const manifest = summary(await apply(entry.ctx, entry.set, await runners()));
+      const kinds = entry.set.changes
+        .filter((c) => c.action !== "unchanged")
+        .map((c) => reloadKindOf(entry.ctx, c.path))
+        .filter((k): k is NonNullable<typeof k> => k !== null);
+      // Claude Code MCP changes go through its CLI, not a file.
+      if (manifest.commandCount > 0) kinds.push({ tool: "claude", kind: "mcp" });
+      return { ok: true, manifest, reload: reloadAdvice(kinds, runningTools()) };
     } catch (e) {
       if (e instanceof ConflictError) return { ok: false, error: e.message, conflicts: e.paths };
       return { ok: false, error: e instanceof Error ? e.message : String(e) };

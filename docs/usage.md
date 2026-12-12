@@ -152,6 +152,15 @@ Agents, Skills, Rules and MCP all work the same way.
 
 > Secrets (tokens, passwords, …) are always shown as `••••` on screen and in the preview.
 
+### Sessions that are already open
+
+If a Claude Code or Codex tab is open in Kitroom's terminal when you apply, the "Applied" message says what that session picks up:
+
+- Claude Code applies settings, permissions, hooks, agents and keybindings right away. Edited skills apply right away; a new skill needs `/reload-skills`. Output styles need a restart.
+- For rules (`CLAUDE.md`), MCP servers and everything in Codex, the docs do not say. Kitroom shows "not known" — start a new session to be sure.
+
+Kitroom cannot reach sessions opened in another terminal and does not send them anything; the same rules apply to them.
+
 ### Files changed outside Kitroom
 
 If you (or a tool itself) edit a file Kitroom wrote, a yellow bar appears on the editing screens: "N files Kitroom wrote were changed outside Kitroom". Applying would put Kitroom's version back, so decide first:

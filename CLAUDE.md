@@ -205,6 +205,11 @@
 - 각 도구의 reader를 범위마다 돌려 global 항목은 전역 열, project·local 항목은 그 프로젝트 열에. 플러그인은 `readClaudePlugins`로 범위마다 켜짐을 풀어(user < project < local, 설치는 user·managed 또는 그 프로젝트) 전역과 다를 때만 프로젝트 열에 `plugin`/`pluginOff`. `enabledPlugins`가 없는 플러그인은 켜진 것으로 보지 않는다(추측하지 않음)
 - 이름만 돌려준다. 화면은 한눈에 보기 "적용 범위" 탭, 프로젝트 하나를 고르면 그 프로젝트에서 실제로 쓰이는 것만
 
+### 열린 세션에 알리기 (`packages/model/reload.ts`, #13)
+- CLI에 외부에서 다시 읽으라고 보내는 공식 신호는 없다. Kitroom은 세션에 아무것도 보내지 않고(입력 주입·재시작 없음), 적용 알림에 안내만 붙인다
+- 대상은 Kitroom 실행 창에 열린 CLI(`runningTools`)만. 바뀐 파일을 종류로 나누고(`write/reload-kinds.ts`, `paths.ts` 기준) Claude MCP는 CLI 명령이 있으면 추가
+- Claude Code(공식 문서): settings·hooks·에이전트·단축키는 바로, 스킬은 고친 것은 바로·새 것은 `/reload-skills`, 출력 스타일은 다시 시작. 규칙·MCP는 문서에 없어 `unknown`. Codex는 공식 문서를 확인하지 못해(developers.openai.com 접속 불가) 전부 `unknown` — 확인되면 표를 고친다
+
 ### 도구 비교표 (`packages/model/support.ts`, #34)
 - 한눈에 보기의 "도구 비교" 탭. 기능 × 도구마다 지원 수준(`yes`/`partial`/`no`/`unknown`)과 Kitroom이 하는 일(`write`/`move`/`read`). 확인하지 않은 것은 `unknown`("확인 안 됨")으로 두고 추측하지 않는다
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다
