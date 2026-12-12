@@ -1,0 +1,13 @@
+{
+  "title": { "en": "Chrome DevTools (browser)", "ko": "Chrome DevTools (브라우저)" },
+  "summary": {
+    "en": "Lets the AI drive your installed Chrome and use DevTools: console messages, network requests, performance traces and screenshots. Needs Node.js and Chrome; npx downloads the package on first run.",
+    "ko": "AI가 설치된 Chrome을 띄워 DevTools를 쓸 수 있게 합니다: 콘솔 메시지, 네트워크 요청, 성능 기록, 스크린샷. Node.js와 Chrome이 필요하며, 처음 실행할 때 npx가 패키지를 내려받습니다."
+  },
+  "server": {
+    "name": "chrome-devtools",
+    "transport": "stdio",
+    "command": "npx",
+    "args": ["-y", "chrome-devtools-mcp@latest"]
+  }
+}

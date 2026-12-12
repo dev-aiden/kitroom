@@ -271,7 +271,7 @@ The Agents, Skills and MCP lists then mark items from the standard: **Standard**
 | Agents | Code reviewer, Test writer, Debugger, Security reviewer, Refactorer, Docs writer, Codebase explorer |
 | Skills | Commit message, Pull request description, Changelog entry, Explain code |
 | Rules (`Add section`) | Reply in Korean, Small focused commits, Verify before saying done, Ask before risky commands |
-| MCP | Playwright (browser), Context7 (library docs), Memory |
+| MCP | Playwright (browser), Chrome DevTools (browser, console and network), Context7 (library docs), Memory |
 
 - A template **only fills in the form**. You still save and apply yourself.
 - Instructions are in English (models follow them most reliably). Edit them freely.
