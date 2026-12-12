@@ -200,6 +200,11 @@
 - 플러그인 루트 밖의 설치 폴더는 열지 않음(`problem: "outside"`). 마켓플레이스 출처 URL의 사용자 정보·쿼리는 지움. `known_marketplaces_claudeai.json`은 읽지 않음
 - 화면은 한눈에 보기의 "플러그인" 탭(Claude Code가 감지될 때만). 바꾸는 기능은 없고 `/plugin`·`claude plugin` 안내만 (#6·#7에서 공식 CLI로)
 
+### 적용 범위 (`packages/adapters/scope-map.ts`, #8·#9) — 읽기 전용
+- 행 = 스킬·에이전트·MCP(이름), 열 = 전역 + 프로젝트. 프로젝트는 Kitroom이 관리한 적 있는 것(`~/.kitroom/projects/*/project.json`, 프로젝트 범위를 처음 쓸 때 생김) + 지금 고른 것. 폴더가 없으면 숫자만 알림
+- 각 도구의 reader를 범위마다 돌려 global 항목은 전역 열, project·local 항목은 그 프로젝트 열에. 플러그인은 `readClaudePlugins`로 범위마다 켜짐을 풀어(user < project < local, 설치는 user·managed 또는 그 프로젝트) 전역과 다를 때만 프로젝트 열에 `plugin`/`pluginOff`. `enabledPlugins`가 없는 플러그인은 켜진 것으로 보지 않는다(추측하지 않음)
+- 이름만 돌려준다. 화면은 한눈에 보기 "적용 범위" 탭, 프로젝트 하나를 고르면 그 프로젝트에서 실제로 쓰이는 것만
+
 ### 도구 비교표 (`packages/model/support.ts`, #34)
 - 한눈에 보기의 "도구 비교" 탭. 기능 × 도구마다 지원 수준(`yes`/`partial`/`no`/`unknown`)과 Kitroom이 하는 일(`write`/`move`/`read`). 확인하지 않은 것은 `unknown`("확인 안 됨")으로 두고 추측하지 않는다
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다

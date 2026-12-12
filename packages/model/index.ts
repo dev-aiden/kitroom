@@ -526,3 +526,38 @@ export interface ClaudePluginReport {
   plugins: ClaudePlugin[];
   marketplaces: ClaudeMarketplace[];
 }
+
+// ---------------------------------------------------------------------------
+// Where skills, agents and MCP servers apply (#8 item → projects, #9 project → items)
+
+export type ScopeItemKind = "skill" | "agent" | "mcp";
+
+/**
+ * One place an item comes from. `global`, `project`, `local`: the tool's own
+ * files at that scope. `plugin`: a Claude Code plugin that is on there.
+ * `pluginOff`: a plugin that is on globally but turned off in this project.
+ */
+export interface ScopePlace {
+  tool: ToolId;
+  via: "global" | "project" | "local" | "plugin" | "pluginOff";
+  /** Plugin id (`name@marketplace`) for plugin places. */
+  plugin?: string;
+}
+
+export interface ScopeRow {
+  kind: ScopeItemKind;
+  /** As the tool calls it: `plugin:skill` for plugin skills and agents. */
+  name: string;
+  /** Places that apply everywhere (global files, plugins on for the user). */
+  global: ScopePlace[];
+  /** Places added (or plugins turned off) by one project, keyed by project path. Missing = nothing project-specific. */
+  projects: Record<string, ScopePlace[]>;
+}
+
+export interface ScopeMap {
+  /** Projects Kitroom manages settings for, plus the one chosen now, that still exist, in path order. */
+  projects: string[];
+  /** Projects Kitroom managed whose folder is gone. */
+  missing: number;
+  rows: ScopeRow[];
+}

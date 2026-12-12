@@ -8,6 +8,7 @@ import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SupportTable } from "./components/SupportTable";
 import { PluginsView } from "./components/PluginsView";
+import { ScopeMapView } from "./components/ScopeMapView";
 import { ParityDialog } from "./components/ParityDialog";
 import { UsageDialog } from "./components/UsageDialog";
 import { ProfilesDialog } from "./components/ProfilesDialog";
@@ -64,6 +65,7 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
   const [showSettings, setShowSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [showPlugins, setShowPlugins] = useState(false);
+  const [showScope, setShowScope] = useState(false);
   const [parity, setParity] = useState(false);
   const [usage, setUsage] = useState(false);
   const [profiles, setProfiles] = useState(false);
@@ -295,9 +297,9 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
               return (
                 <button
                   key={x.id}
-                  onClick={() => (setToolId(x.id), setSelectedId(null), setComparing(false), setShowPlugins(false))}
+                  onClick={() => (setToolId(x.id), setSelectedId(null), setComparing(false), setShowPlugins(false), setShowScope(false))}
                   className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-                    active && !comparing && !showPlugins ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
+                    active && !comparing && !showPlugins && !showScope ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
                   {x.label}
@@ -305,10 +307,20 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
                 </button>
               );
             })}
+            {visibleTools.length > 0 && (
+              <button
+                onClick={() => (setShowScope(true), setShowPlugins(false), setComparing(false))}
+                className={`-mb-px ml-auto border-b-2 px-3 py-2 text-sm ${
+                  showScope ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
+                }`}
+              >
+                {t("scopeMap.tab")}
+              </button>
+            )}
             {claudeShown && (
               <button
-                onClick={() => (setShowPlugins(true), setComparing(false))}
-                className={`-mb-px ml-auto border-b-2 px-3 py-2 text-sm ${
+                onClick={() => (setShowPlugins(true), setComparing(false), setShowScope(false))}
+                className={`-mb-px border-b-2 px-3 py-2 text-sm ${
                   showPlugins ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
                 }`}
               >
@@ -317,8 +329,8 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
             )}
             {visibleTools.length > 0 && (
               <button
-                onClick={() => (setComparing(true), setShowPlugins(false))}
-                className={`-mb-px ${claudeShown ? "" : "ml-auto "}border-b-2 px-3 py-2 text-sm ${
+                onClick={() => (setComparing(true), setShowPlugins(false), setShowScope(false))}
+                className={`-mb-px border-b-2 px-3 py-2 text-sm ${
                   comparing ? "border-neutral-200 text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-300"
                 }`}
               >
@@ -336,6 +348,8 @@ function Main({ settings, onSettings }: { settings: AppSettings; onSettings(s: A
               <Empty>{t("overview.allDisabled")}</Empty>
             ) : comparing ? (
               <SupportTable tools={visibleTools.map((x) => x.id)} />
+            ) : showScope ? (
+              <ScopeMapView tools={visibleTools.filter((x) => x.supported).map((x) => x.id)} shortPath={homePath} />
             ) : showPlugins && claudeShown ? (
               <PluginsView shortPath={homePath} />
             ) : !tool?.supported || !tool.config ? (

@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { maskManagedMcp, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
+import { maskManagedMcp, type ToolId, type CodexExecRule, type ManagedAgent, type ManagedClaudeSettings, type ManagedCodexSettings, type ManagedHooks, type ManagedOutputStyle, type ManagedKeybindings, type ManagedMcpServer, type ManagedPermissions, type ManagedRule, type ManagedSkill } from "@kitroom/model";
 import {
   apply,
   ConflictError,
@@ -53,6 +53,8 @@ import {
   planBundleImport,
   checkMcpServers,
   readClaudePlugins,
+  buildScopeMap,
+  READERS,
   moveMcpSecretsToEnv,
   codexLoss,
   listImportConflicts,
@@ -387,6 +389,11 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.getClaudePlugins, async () => {
     const { root, plugins, marketplaces } = await readClaudePlugins(ctx());
     return { root, plugins, marketplaces };
+  });
+  handle(IPC.getScopeMap, async (tools: unknown) => {
+    const ids = Array.isArray(tools) ? tools.filter((t): t is ToolId => typeof t === "string" && t in READERS) : [];
+    const chosen = currentProject();
+    return buildScopeMap({ home: homedir(), project: "", env: process.env }, ids, READERS, chosen ? [chosen] : []);
   });
   handle(IPC.checkMcp, async () => {
     const c = ctx();
