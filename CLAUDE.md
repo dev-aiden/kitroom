@@ -205,6 +205,12 @@
 - 각 도구의 reader를 범위마다 돌려 global 항목은 전역 열, project·local 항목은 그 프로젝트 열에. 플러그인은 `readClaudePlugins`로 범위마다 켜짐을 풀어(user < project < local, 설치는 user·managed 또는 그 프로젝트) 전역과 다를 때만 프로젝트 열에 `plugin`/`pluginOff`. `enabledPlugins`가 없는 플러그인은 켜진 것으로 보지 않는다(추측하지 않음)
 - 이름만 돌려준다. 화면은 한눈에 보기 "적용 범위" 탭, 프로젝트 하나를 고르면 그 프로젝트에서 실제로 쓰이는 것만
 
+### 프로젝트에서 끄기 (`write/project-off.ts`, #10)
+- 지금 고른 프로젝트에서 전역 스킬·MCP를 끈다. Kitroom 원본만 바꾸고 다음 적용의 미리보기를 탄다. 프로젝트의 공유 파일에 쓰므로 팀에도 적용됨
+- Claude Code(공식 문서): 기존 권한 원본에 deny `Skill(이름)`+`Skill(이름 *)`(둘 다 있어야 끈 것으로 봄), MCP는 `mcp__서버`. 같은 규칙이 allow·ask에 있으면 거부. Claude 자체 스위치(`/mcp` → `~/.claude.json`의 `projects[경로].disabledMcpServers`, `/skills` → `settings.local.json`의 `skillOverrides`)는 Kitroom이 쓰지 않는 파일이라 읽기만(적용 범위 표시)
+- Codex: 프로젝트 `config.toml`의 `[mcp_servers.<이름>] enabled = false`만 있는 표(`codex-general.ts`의 `mcpOff`, 텍스트로 더하고/빼고 다시 파싱해 확인). Codex가 층을 TOML 표 단위로 합쳐서 전역 서버가 꺼진다 — Codex 0.177 실제 실행으로 확인(신뢰한 프로젝트에서만). 이런 표는 서버가 아니므로 reader·`unmanaged-mcp` 경고에서 뺀다. Codex 스킬은 `skills.config`를 사용자 설정에서만 읽어 프로젝트별로 끌 수 없음(소스 확인)
+- 관리 전에는 프로젝트 파일 상태를 보여 주고, 처음 끌 때 권한·Codex 설정을 가져온 뒤 바꾼다. 플러그인 항목(`이름:`)은 대상 아님(플러그인 켜기/끄기로)
+
 ### 열린 세션에 알리기 (`packages/model/reload.ts`, #13)
 - CLI에 외부에서 다시 읽으라고 보내는 공식 신호는 없다. Kitroom은 세션에 아무것도 보내지 않고(입력 주입·재시작 없음), 적용 알림에 안내만 붙인다
 - 대상은 Kitroom 실행 창에 열린 CLI(`runningTools`)만. 바뀐 파일을 종류로 나누고(`write/reload-kinds.ts`, `paths.ts` 기준) Claude MCP는 CLI 명령이 있으면 추가

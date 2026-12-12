@@ -6,11 +6,20 @@
 // For each of them, and for the global scope, the tools' own readers give the
 // items at that scope, and the Claude Code plugin report gives the plugins that
 // are on there (enabledPlugins resolved user < project < local, installs for
-// the user or for that project). Only names leave this module.
+// the user or for that project). A project's own off switches for global items
+// (#10) are read from the files the tools read: Claude Code deny rules and
+// `skillOverrides` in .claude/settings(.local).json, `/mcp`'s `disabledMcpServers`
+// in ~/.claude.json (that key only), Codex `enabled = false` tables in
+// .codex/config.toml. Only names leave this module.
 import { readdir, readFile, stat } from "node:fs/promises";
+import { parse as parseToml } from "smol-toml";
 import { join } from "node:path";
 import type { ClaudePlugin, ScopeItemKind, ScopeMap, ScopePlace, ScopeRow, ToolConfig, ToolId } from "@kitroom/model";
 import { readClaudePlugins } from "./claude/plugins";
+import { claudePaths, claudeUserJson } from "./claude/paths";
+import { codexPaths } from "./codex/paths";
+import { offServersIn } from "./write/codex-general";
+import { offInDeny } from "./write/project-off";
 import type { PathContext } from "./types";
 import { forgeHome } from "./write/store";
 
@@ -51,6 +60,47 @@ function pluginItems(p: ClaudePlugin): [ScopeItemKind, string][] {
     ...c.agents.map((s): [ScopeItemKind, string] => ["agent", `${ns}:${s}`]),
     ...c.mcpServers.map((s): [ScopeItemKind, string] => ["mcp", `plugin:${ns}:${s}`]),
   ];
+}
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+
+async function readJson(path: string): Promise<Json> {
+  try {
+    const v = JSON.parse(await readFile(path, "utf8")) as unknown;
+    return isObject(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Global items a project turns off, per tool, from the files the tools read. */
+export async function projectOffOnDisk(ctx: PathContext, project: string): Promise<{ tool: ToolId; kind: ScopeItemKind; name: string }[]> {
+  const pctx = { ...ctx, project };
+  const out: { tool: ToolId; kind: ScopeItemKind; name: string }[] = [];
+  const cp = claudePaths(pctx).project;
+  for (const file of [cp.settings, cp.localSettings]) {
+    const s = await readJson(file);
+    const perms = isObject(s.permissions) ? s.permissions : {};
+    const deny = Array.isArray(perms.deny) ? perms.deny.filter((d): d is string => typeof d === "string") : [];
+    const off = offInDeny(deny);
+    for (const name of off.skills) out.push({ tool: "claude", kind: "skill", name });
+    for (const name of off.mcp) out.push({ tool: "claude", kind: "mcp", name });
+    if (isObject(s.skillOverrides)) {
+      for (const [name, v] of Object.entries(s.skillOverrides)) if (v === "off") out.push({ tool: "claude", kind: "skill", name });
+    }
+  }
+  const userJson = await readJson(claudeUserJson(pctx));
+  const entry = isObject(userJson.projects) ? userJson.projects[project] : undefined;
+  const disabled = isObject(entry) && Array.isArray(entry.disabledMcpServers) ? entry.disabledMcpServers : [];
+  for (const name of disabled) if (typeof name === "string") out.push({ tool: "claude", kind: "mcp", name });
+  try {
+    const config = parseToml(await readFile(codexPaths(pctx).project.config, "utf8")) as Json;
+    for (const name of offServersIn(config)) out.push({ tool: "codex", kind: "mcp", name });
+  } catch {
+    // No file, or not TOML: nothing off.
+  }
+  return out;
 }
 
 export async function buildScopeMap(
@@ -106,6 +156,11 @@ export async function buildScopeMap(
     for (const it of await readItems(project)) {
       if (it.scope === "project" || it.scope === "local") add(places(it.kind, it.name), { tool: it.tool, via: it.scope });
     }
+    for (const off of await projectOffOnDisk(ctx, project)) {
+      if (!tools.includes(off.tool)) continue;
+      const r = rows.get(`${off.kind}\0${off.name}`);
+      if (r?.global.some((g) => g.tool === off.tool && g.via === "global")) add(places(off.kind, off.name), { tool: off.tool, via: "off" });
+    }
     if (!claude) continue;
     for (const p of (await readClaudePlugins({ ...ctx, project })).plugins) {
       const on = pluginOn(p, project);
@@ -115,7 +170,9 @@ export async function buildScopeMap(
   }
 
   const KIND_ORDER: ScopeItemKind[] = ["skill", "agent", "mcp"];
+  const current = extraProjects.find((p) => projects.includes(p)) ?? null;
   return {
+    current,
     projects,
     missing,
     rows: [...rows.values()]

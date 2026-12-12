@@ -363,6 +363,12 @@ export const isModelEnv = (name: string) => CLAUDE_MODEL_ENV.includes(name);
 export interface ManagedCodexSettings {
   /** Codex's default model (`model`). */
   model?: string;
+  /**
+   * Project scope only (#10): servers from the global config.toml that this project
+   * turns off, written as `[mcp_servers.<name>] enabled = false` in .codex/config.toml.
+   * Codex reads it only in trusted projects.
+   */
+  mcpOff?: string[];
 }
 
 /** Codex exec policy decisions (prefix_rule `decision`), least restrictive first. */
@@ -540,7 +546,8 @@ export type ScopeItemKind = "skill" | "agent" | "mcp";
  */
 export interface ScopePlace {
   tool: ToolId;
-  via: "global" | "project" | "local" | "plugin" | "pluginOff";
+  /** `off`: the project turns this tool's global item off (#10). */
+  via: "global" | "project" | "local" | "plugin" | "pluginOff" | "off";
   /** Plugin id (`name@marketplace`) for plugin places. */
   plugin?: string;
 }
@@ -561,4 +568,19 @@ export interface ScopeMap {
   /** Projects Kitroom managed whose folder is gone. */
   missing: number;
   rows: ScopeRow[];
+  /** The project chosen in Kitroom now, if any: the one whose items can be turned off. */
+  current: string | null;
+}
+
+/** What the chosen project turns off in the files Kitroom writes (#10): Kitroom's copy, or the file while unmanaged. */
+export interface ProjectOff {
+  claude: { skills: string[]; mcp: string[] };
+  codex: { mcp: string[] };
+}
+
+export interface ProjectOffChange {
+  tool: ToolId;
+  kind: "skill" | "mcp";
+  name: string;
+  off: boolean;
 }

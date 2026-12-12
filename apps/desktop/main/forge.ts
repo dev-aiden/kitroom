@@ -53,6 +53,8 @@ import {
   planBundleImport,
   checkMcpServers,
   readClaudePlugins,
+  readProjectOff,
+  setProjectOff,
   reloadKindOf,
   buildScopeMap,
   READERS,
@@ -396,6 +398,21 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const ids = Array.isArray(tools) ? tools.filter((t): t is ToolId => typeof t === "string" && t in READERS) : [];
     const chosen = currentProject();
     return buildScopeMap({ home: homedir(), project: "", env: process.env }, ids, READERS, chosen ? [chosen] : []);
+  });
+  const projectCtx = (): PathContext => {
+    const project = currentProject();
+    if (!project) throw new Error("Choose a project first.");
+    return { home: homedir(), project, env: process.env };
+  };
+  handle(IPC.getProjectOff, () => readProjectOff(projectCtx()));
+  handle(IPC.setProjectOff, (change: unknown) => {
+    const c = (change && typeof change === "object" ? change : {}) as Record<string, unknown>;
+    return setProjectOff(projectCtx(), {
+      tool: c.tool as ToolId,
+      kind: c.kind as "skill" | "mcp",
+      name: String(c.name ?? ""),
+      off: c.off === true,
+    });
   });
   handle(IPC.checkMcp, async () => {
     const c = ctx();
