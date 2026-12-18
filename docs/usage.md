@@ -124,7 +124,7 @@ Kitroom [Overview|Agents|Skills|Rules|MCP|Claude settings|Terminal]  Project: No
 | **Skills** | Create skills (`SKILL.md`) and apply them. |
 | **Rules** | Edit the top-level instructions every tool reads (`CLAUDE.md`, `AGENTS.md`) in one place. |
 | **MCP** | Manage one MCP server list and apply it. |
-| **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files and keybindings. Shown when Claude Code is detected. |
+| **Claude settings** | Claude Code `settings.json`: general settings (model, output style, permission mode, env, …), permission rules, hooks, output style files, keybindings and plugins. Shown when Claude Code is detected. |
 | **Codex settings** | Codex's default model (`config.toml`), command rules and hooks. Shown when Codex is detected. |
 | **Terminal** | Run installed AI CLIs or your shell in tabs. |
 | **Project [Choose…]** | Pick a project folder to also see its settings and to write to that project only. |
@@ -260,7 +260,7 @@ The Agents, Skills and MCP lists then mark items from the standard: **Standard**
   - `unverified path` — a location not confirmed by the tool's official documentation (at the moment only `~/.claude/commands`: the docs name only the project folder `.claude/commands`);
   - `claude.ai` — skills synced from claude.ai (never touched by the app).
 - Type in the filter box to search by name or description.
-- **Compare tools** (right end of the tool tabs) shows, for each feature (rules, agents, skills, commands, MCP, hooks, permissions, output styles, keybindings), whether each shown tool supports it (`Supported` / `Partly` / `Not checked`) and what Kitroom does with it (writes it, moves it into skills, or only shows it here), with a note where tools differ. `Not checked` means Kitroom has not looked, not that the tool lacks it.
+- **Compare tools** (right end of the tool tabs) shows, for each feature (rules, agents, skills, commands, MCP, hooks, permissions, output styles, keybindings, plugins), whether each shown tool supports it (`Supported` / `Partly` / `Not checked`) and what Kitroom does with it (writes it, moves it into skills, or only shows it here), with a note where tools differ. `Not checked` means Kitroom has not looked, not that the tool lacks it.
 
 ### 6-2. Start from a template
 
@@ -395,7 +395,7 @@ Good to know:
 
 > ⚠️ **If you started the app from inside Claude Code** (e.g. `npm run dev` in a Claude Code terminal), global Claude Code MCP changes are blocked, because Claude Code refuses registrations from inside its own session. Open the app normally instead.
 
-### 6-7. Claude settings (general, permissions, hooks, output styles, keybindings)
+### 6-7. Claude settings (general, permissions, hooks, output styles, keybindings, plugins)
 
 #### General
 
@@ -476,6 +476,21 @@ Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: C
 
 - Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
 - Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
+
+#### Plugins
+
+Claude Code plugins bundle skills, agents, commands, hooks and MCP servers. **Claude settings → Plugins** shows them with Claude Code's own `claude plugin list`, so it needs the Claude Code CLI.
+
+- **Installed plugins**: each plugin with its marketplace, whether it is on, where it is installed (User, Project, Local, Managed, From claude.ai, This session) and what it contains (names only; MCP server settings are never shown). Click a row for its version, description, load errors and notes.
+- **Marketplaces**: the marketplaces you added and where they come from.
+- **Turn on / Turn off / Remove** on a plugin, and **Install a plugin** (`name@marketplace`, with `Show installable` for suggestions from your marketplaces, and where to install it). Each change asks first, showing the exact command and the settings file Claude Code will change (`~/.claude/settings.json`, `.claude/settings.json` or `.claude/settings.local.json`).
+- Changes run Claude Code's own `claude plugin install | uninstall | enable | disable`. Kitroom never edits `enabledPlugins` itself. Before each command it backs up that settings file to `~/.kitroom/backups/plugins/`.
+- **Changes made from Kitroom** lists what was run, with **Undo**, which runs the opposite command (remove after install, turn on after turn off). Undo does not copy the backup back, so other settings saved since stay; the backup is there to restore by hand.
+- Remove keeps the plugin's data folder (`--keep-data`), so installing it again gets it back. Its options are removed.
+- If a marketplace asks to run an install command, Kitroom does not accept it. Claude Code then refuses the install, and you can run it in a terminal where you see the command.
+- Not changed from here: plugins your organization requires, managed or session-only plugins, plugins not from a marketplace, and plugins installed in another project. A plugin from claude.ai can only be turned on or off.
+- Plugin hooks and MCP servers run with your permissions. Install and turn on only plugins you trust. A Project install goes in `.claude/settings.json`, which your team usually shares.
+- Open Claude Code sessions pick up the change after `/reload-plugins` or a restart.
 
 ### 6-8. Codex settings (default model, command rules, hooks)
 

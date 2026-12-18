@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Plugins** in Claude settings: installed Claude Code plugins with where they are installed, whether they are on and what they contain (names only), and the added marketplaces, read with `claude plugin list --json` (#5). Turn plugins on or off, remove or install them through Claude Code's own `claude plugin` command, after a confirm that shows the command and the settings file it changes. Kitroom backs that file up first and lists each change with an undo that runs the opposite command (#6).
 - Sync your own computers through git: a standard followed from git now has **Send to the repository…** under Propose to the standard. Kitroom shows the new version as a diff and, when you confirm, pushes it as one commit with your own git and sign-in, then follows it. Never forced: if another computer sent a version first, it is refused until you check for a new version.
 
 ## [0.5.0]

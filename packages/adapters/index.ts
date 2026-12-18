@@ -142,4 +142,34 @@ export { deleteProfile, listProfiles, saveProfile, switchProfile, PREVIOUS_PROFI
 export { codexLoss, type LossyField, type LossyItem } from "./write/lossy";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";
+export {
+  parseAvailablePlugins,
+  parseMarketplaceList,
+  parsePluginList,
+  pluginComponents,
+  readAvailablePlugins,
+  readPlugins,
+  type AvailablePlugin,
+  type ClaudeOutputRunner,
+  type MarketplaceInfo,
+  type PluginComponents,
+  type PluginInfo,
+  type PluginOrigin,
+  type PluginReport,
+} from "./claude-plugins";
+export {
+  checkAgainstReport,
+  checkPluginAction,
+  pluginActionArgs,
+  pluginActionScope,
+  pluginSettingsFile,
+  readPluginLog,
+  runPluginAction,
+  undoPluginAction,
+  type PluginAction,
+  type PluginActionKind,
+  type PluginActionResult,
+  type PluginLogEntry,
+  type PluginScope,
+} from "./claude-plugin-actions";
 export { claudeProjectFolder, mcpServerOf, readUsage, type ToolUsage, type UsageEntry, type UsageReport } from "./usage";

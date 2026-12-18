@@ -205,6 +205,13 @@
 - 프로젝트 범위: Claude는 경로로 만든 폴더 이름, Codex는 `session_meta`의 `cwd`. 최근 수정 파일부터 5000개까지
 - 형식이 공개되지 않아 읽지 못한 파일은 `unreadable`로 따로 센다(안 씀으로 보지 않음)
 
+### Claude Code 플러그인 (`claude-plugins.ts`, `claude-plugin-actions.ts`, #5·#6)
+- 목록은 공식 CLI JSON(`claude plugin list --json`, `marketplace list --json`, `--available`)으로 읽는다. 상태 파일(`installed_plugins.json` 등)은 형식이 문서에 없으므로 읽지 않는다. 플러그인 내용은 설치 폴더를 표준 구조·manifest 경로대로 이름만 센다(경로 탈출·링크 거부). MCP 정의 값은 렌더러로 보내지 않는다
+- 바꾸기는 `claude plugin install|uninstall|enable|disable <id> --scope … --json`만 쓴다. `enabledPlugins`를 직접 고치지 않는다. `-y`(마켓플레이스 설치 명령 수락)는 넘기지 않고, uninstall은 `--keep-data`, `--prune`은 쓰지 않는다
+- 메인은 id·종류·범위를 검사(`checkPluginAction`)한 뒤 새로 읽은 목록으로 다시 확인(`checkAgainstReport`): 조직 필수·managed·session·마켓플레이스 아닌 것·다른 프로젝트의 설치는 바꾸지 않고, `@synced`는 사용자 범위 켜기/끄기만
+- 실행 전 그 범위의 settings 파일을 `~/.kitroom/backups/plugins/`(0600)에 복사하고 `plugin-log.json`에 남긴다. 되돌리기는 반대 명령 실행(백업을 덮어쓰지 않음 — 그 사이 다른 설정이 바뀌었을 수 있음). "이미 그 상태"는 바뀐 것 없음으로 기록, 되돌리기 대상 아님
+- 열린 세션은 `/reload-plugins`나 재시작 뒤 반영(공식 문서)
+
 ### 네트워크
 - 앱이 스스로 하는 네트워크 요청은 새 버전 확인뿐이다(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
 - 예외: 표준의 git 출처(#28)는 사용자가 버튼을 누를 때만 사용자의 `git`이 그 저장소에 접속한다. 자동 확인·주기적 받아 오기는 하지 않는다

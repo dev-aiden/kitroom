@@ -13,7 +13,8 @@ export type SupportFeature =
   | "hooks"
   | "permissions"
   | "outputStyles"
-  | "keybindings";
+  | "keybindings"
+  | "plugins";
 
 export type SupportLevel = "yes" | "partial" | "no" | "unknown";
 
@@ -28,7 +29,7 @@ export interface SupportCell {
 }
 
 export const SUPPORT_TOOLS: readonly ToolId[] = ["claude", "codex", "copilot", "antigravity"];
-export const SUPPORT_FEATURES: readonly SupportFeature[] = ["rules", "agents", "skills", "commands", "mcp", "hooks", "permissions", "outputStyles", "keybindings"];
+export const SUPPORT_FEATURES: readonly SupportFeature[] = ["rules", "agents", "skills", "commands", "mcp", "hooks", "permissions", "outputStyles", "keybindings", "plugins"];
 
 const write = (tool: ToolId): KitroomAction => (WRITABLE_AGENT_TOOLS.includes(tool) ? "write" : "read");
 
@@ -83,6 +84,14 @@ export const SUPPORT: Record<SupportFeature, Record<ToolId, SupportCell>> = {
   },
   keybindings: {
     claude: { level: "yes", kitroom: "write" },
+    codex: { level: "unknown", kitroom: null },
+    copilot: { level: "unknown", kitroom: null },
+    antigravity: { level: "unknown", kitroom: null },
+  },
+  // Kitroom installs, removes and turns plugins on or off only through Claude Code's
+  // own `claude plugin` command (#6).
+  plugins: {
+    claude: { level: "yes", kitroom: "write", note: "claudePlugins" },
     codex: { level: "unknown", kitroom: null },
     copilot: { level: "unknown", kitroom: null },
     antigravity: { level: "unknown", kitroom: null },

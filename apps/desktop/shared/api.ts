@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { AvailablePlugin, PluginAction, PluginActionResult, PluginLogEntry, PluginReport, StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { CodexExecRule, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { AvailablePlugin, PluginAction, PluginActionKind, PluginActionResult, PluginLogEntry, PluginScope, PluginComponents, PluginInfo, PluginOrigin, PluginReport, MarketplaceInfo, StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -147,6 +147,16 @@ export interface KitroomApi {
   parityReport(): Promise<ParityGroup[]>;
   /** MCP server and skill use in the last `days` days, counted from the CLIs' session logs (#46). Names and counts only. */
   readUsage(days: number): Promise<UsageReport>;
+  /** Claude Code plugins and marketplaces, read with `claude plugin list --json` (#5). Names only. */
+  listPlugins(): Promise<PluginReport>;
+  /** Plugins the added marketplaces offer (`claude plugin list --available --json`). */
+  listAvailablePlugins(): Promise<AvailablePlugin[]>;
+  /** Installs, removes or turns a plugin on or off with the official CLI, after a backup (#6). */
+  pluginAction(action: PluginAction): Promise<PluginActionResult>;
+  /** Plugin changes Kitroom ran, newest last. */
+  pluginLog(): Promise<PluginLogEntry[]>;
+  /** Undoes a logged plugin change by running the opposite command. */
+  undoPluginAction(at: string): Promise<PluginActionResult>;
   /** Saved profiles of the write scope. */
   listProfiles(): Promise<ProfileSummary[]>;
   /** Saves Kitroom's current lists as a profile (same name replaces; `id` replaces that one). */
@@ -326,6 +336,11 @@ export const IPC = {
   resolveImportConflict: "forge:resolve-import-conflict",
   parityReport: "forge:parity-report",
   readUsage: "forge:read-usage",
+  listPlugins: "forge:list-plugins",
+  listAvailablePlugins: "forge:list-available-plugins",
+  pluginAction: "forge:plugin-action",
+  pluginLog: "forge:plugin-log",
+  undoPluginAction: "forge:undo-plugin-action",
   listProfiles: "forge:list-profiles",
   saveProfile: "forge:save-profile",
   switchProfile: "forge:switch-profile",

@@ -30,19 +30,20 @@ import { Field } from "../components/Form";
 import type { GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { TemplatePicker } from "../components/TemplatePicker";
+import { PluginsPanel } from "../components/PluginsPanel";
 import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 
 type Flow = ReturnType<typeof useApplyFlow>;
-type Section = "general" | "permissions" | "hooks" | "outputStyles" | "keybindings";
-const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles", "keybindings"];
+type Section = "general" | "permissions" | "hooks" | "outputStyles" | "keybindings" | "plugins";
+const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles", "keybindings", "plugins"];
 
 /** Claude Code settings.json: general settings, permissions and hooks. */
 export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; shortPath(path: string): string }) {
   const t = useT();
   const flow = useApplyFlow(shortPath);
   const [section, setSection] = useState<Section>("general");
-  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false, keybindings: false });
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false, keybindings: false, plugins: false });
   const anyDirty = Object.values(dirty).some(Boolean);
   const onDirty = useCallback((s: Section, d: boolean) => setDirty((x) => (x[s] === d ? x : { ...x, [s]: d })), []);
 
@@ -89,6 +90,9 @@ export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; sh
         </div>
         <div className={section === "keybindings" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <KeybindingsPanel flow={flow} scope={scope} active={section === "keybindings"} onDirty={(d) => onDirty("keybindings", d)} />
+        </div>
+        <div className={section === "plugins" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <PluginsPanel key={scope} active={section === "plugins"} />
         </div>
       </section>
 
