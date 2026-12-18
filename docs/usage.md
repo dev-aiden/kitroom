@@ -192,6 +192,14 @@ Profiles stay on this computer under `~/.kitroom` and keep secret values as they
 - An item marked **not in Kitroom yet** is imported first (for MCP, every server is imported so applying does not drop any). Items that cannot be imported say why (for example, no description).
 - Only Kitroom's lists change. `Preview & apply` then writes the files, with backup and undo.
 
+### See where items are used
+
+`Where used…` on the **Apply to** bar shows skills, agents and MCP servers as each tool sees them. It reads the tools' own files, so items added outside Kitroom are included. Only names and where they come from are shown.
+
+- **By project**: pick a project to see everything each tool has there: global, project and local items, and the skills, agents and MCP servers of Claude Code plugins that are on there. Items Kitroom manages are marked **Kitroom**, and MCP servers turned off are marked **off**. When one tool gets the same name from two places, both are listed and marked; which one the tool uses is not shown.
+- **By item**: pick a kind and a name to see every place a tool has it: global, and each project. Plugins are not included here.
+- The projects are the ones Kitroom keeps lists for (any project you have opened in **this project** scope) that still exist, plus the open one.
+
 ### See which MCP servers and skills are used
 
 `Usage…` on the **Apply to** bar counts how often Claude Code and Codex used each MCP server and skill in the last 7, 30 or 90 days (in **this project** scope, only sessions started in the project). Press `Count`; nothing is read before that.

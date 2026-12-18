@@ -333,7 +333,7 @@ export async function undoPluginAction(ctx: PathContext, at: string, run: Claude
   return runPluginAction(ctx, reversePluginAction(a), run, entry.at);
 }
 
-function samePath(a: string, b: string): boolean {
+export function samePath(a: string, b: string): boolean {
   const norm = (p: string) => (process.platform === "win32" ? resolve(p).toLowerCase() : resolve(p));
   return norm(a) === norm(b);
 }

@@ -68,6 +68,11 @@ import {
   checkMarketplaceAction,
   checkAgainstReport,
   readPluginsHere,
+  itemPlaces,
+  knownProjects,
+  projectReach,
+  reachNames,
+  scan,
   runPluginAction,
   readPluginLog,
   undoPluginAction,
@@ -134,6 +139,7 @@ import {
 } from "@kitroom/adapters";
 import { IPC, type ApplyResult, type WriteScope } from "../shared/api";
 import { cliEnv, findCli, resolvedPath } from "./shell-env";
+import { readSettings } from "./settings";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORKER = join(here, "rulesync-worker.js");
@@ -450,6 +456,35 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.readUsage, async (days: unknown) => {
     const d = typeof days === "number" && [7, 30, 90].includes(days) ? days : 30;
     return readUsage(ctx(), writeScope, d);
+  });
+  // Where items are in effect (#8, #9): read-only, names and origins only. The
+  // project must be one Kitroom keeps lists for, or the open one.
+  const reachHome = () => ({ home: homedir(), project: "", env: process.env });
+  const reachList = async () => {
+    const list = await knownProjects(reachHome());
+    const open = currentProject();
+    return open && !list.includes(open) ? [...list, open].sort((a, b) => a.localeCompare(b)) : list;
+  };
+  const reachTools = async () => {
+    const [scanned, settings] = await Promise.all([scan({ ...reachHome(), env: await cliEnv() }), readSettings(reachHome())]);
+    return scanned.tools.filter((t) => t.detected && !settings.disabledTools.includes(t.id)).map((t) => t.id);
+  };
+  handle(IPC.reachProjects, reachList);
+  handle(IPC.reachProject, async (project: unknown) => {
+    if (typeof project !== "string" || !(await reachList()).includes(project)) throw new Error("Unknown project.");
+    const tools = await reachTools();
+    let plugins: Awaited<ReturnType<typeof readPluginsHere>> | { error: string } | null = null;
+    if (tools.includes("claude")) {
+      const run = await claudeOutputRunner(project);
+      plugins = run ? await readPluginsHere(run, project).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) })) : { error: "Claude Code CLI not found." };
+    }
+    return projectReach(homedir(), process.env, project, tools, plugins);
+  });
+  handle(IPC.reachNames, async () => reachNames(homedir(), process.env, await reachList(), await reachTools()));
+  handle(IPC.reachItem, async (kind: unknown, name: unknown) => {
+    if (kind !== "skill" && kind !== "agent" && kind !== "mcp") throw new Error("Unknown kind.");
+    if (typeof name !== "string" || !name || name.length > 200) throw new Error("Unknown name.");
+    return itemPlaces(homedir(), process.env, await reachList(), await reachTools(), kind, name);
   });
   // Read-only: the official CLI lists plugins; project and local installs depend on
   // the folder it runs in, so it runs in the current project for the project scope.
