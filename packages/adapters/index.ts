@@ -180,5 +180,6 @@ export {
   type PluginLogEntry,
   type PluginScope,
 } from "./claude-plugin-actions";
+export { buildLocalSettings, localState, readStoredLocal, saveLocal, unmanageLocal, type ClaudeLocalOff, type ClaudeLocalState } from "./write/claude-local";
 export { itemPlaces, knownProjects, projectReach, reachNames, type ItemPlace, type ProjectReach, type ReachFrom, type ReachItem, type ReachKind } from "./reach";
 export { claudeProjectFolder, mcpServerOf, readUsage, type ToolUsage, type UsageEntry, type UsageReport } from "./usage";

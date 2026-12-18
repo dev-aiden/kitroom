@@ -443,7 +443,7 @@ Claude Code's permission rules in `settings.json`: **Allow** runs a tool without
 - Only the `allow` / `ask` / `deny` lists change. Every other setting in the file (model, env, hooks, `defaultMode`, …) and the file's formatting stay as they are. Values in `env` and other secret-looking values are hidden in the preview.
 - Kitroom replaces all rules of each tool it manages (Bash, Read, …) and keeps rules for other tools. If `settings.json` has a rule for a managed tool that is not in Kitroom's lists (e.g. Claude Code added it after "don't ask again"), the preview warns before it is removed.
 - Import leaves some rules in `settings.json` untouched, with the reason shown: rules written in a form Kitroom would rewrite (e.g. `Bash(*)` is written as `Bash`, `Write(…)` as `Edit(…)`), rules in more than one list, and every other rule for the same tool.
-- `settings.local.json` and managed (organization) settings are never written.
+- Managed (organization) settings are never written. `settings.local.json` is written only for **Off in this project** below, and only its `skillOverrides` "off" entries and `disabledMcpjsonServers`.
 - Claude Code only for now. Codex permissions work differently (sandbox profiles) and are not written yet.
 
 #### Hooks
@@ -484,6 +484,16 @@ Claude Code's keyboard shortcuts in `~/.claude/keybindings.json` (global only: C
 
 - Kitroom catches what Claude Code would silently ignore: an unknown modifier (`ctl+k`), a space next to `+`, keys that cannot be changed (Ctrl+C, Ctrl+D, Ctrl+M, Ctrl+[, Ctrl+I, Ctrl+H) and the same key twice in one context. Actions not in Claude Code's docs get a warning but are kept.
 - Only `bindings` changes; `$schema` and other keys stay. A file that means the same is not rewritten.
+
+#### Off in this project
+
+In **this project** scope, **Claude settings → Off in this project** turns skills and the project's `.mcp.json` servers off in this project, for you only. Uncheck an item, `Save`, then apply: Kitroom writes Claude Code's own settings for this into `.claude/settings.local.json` (the file Claude Code's `/skills` menu saves to), with the usual preview, backup and undo.
+
+- Skills are hidden with `skillOverrides` ("off"); `.mcp.json` servers are rejected with `disabledMcpjsonServers`. Other keys in the file and other skill states (such as name-only) stay as they are.
+- Skills from marketplace plugins are not affected by `skillOverrides`: turn the plugin off instead.
+- Your own MCP servers can be turned off per project only in Claude Code's `/mcp` panel, which saves to `~/.claude.json`. Kitroom does not write that file.
+- Codex: not yet. Kitroom has not checked how Codex merges a project's `.codex/config.toml` over your own settings for this.
+- Open Claude Code sessions pick changes up after a restart.
 
 #### Plugins
 

@@ -68,6 +68,9 @@ import {
   checkMarketplaceAction,
   checkAgainstReport,
   readPluginsHere,
+  localState,
+  saveLocal,
+  unmanageLocal,
   itemPlaces,
   knownProjects,
   projectReach,
@@ -582,6 +585,15 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.importOutputStyles, () => importOutputStyles(ctx()));
   handle(IPC.unmanageOutputStyles, () => unmanageOutputStyles(ctx()));
 
+  handle(IPC.getLocalOff, () => localState(ctx()));
+  handle(IPC.saveLocalOff, async (off: unknown) => {
+    const c = ctx();
+    const o = (off ?? {}) as { skills?: unknown; mcpjson?: unknown };
+    if (!Array.isArray(o.skills) || !Array.isArray(o.mcpjson)) throw new Error("Invalid lists.");
+    await saveLocal(c, { skills: o.skills as string[], mcpjson: o.mcpjson as string[] });
+    return localState(c);
+  });
+  handle(IPC.unmanageLocalOff, () => unmanageLocal(ctx()));
   handle(IPC.getKeybindings, () => readManagedKeybindings(ctx()));
   handle(IPC.saveKeybindings, (k: ManagedKeybindings) => saveManagedKeybindings(ctx(), k));
   handle(IPC.importKeybindings, () => importKeybindings(ctx()));

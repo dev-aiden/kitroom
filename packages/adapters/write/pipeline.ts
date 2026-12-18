@@ -39,6 +39,7 @@ import { codexRulesyncEntry } from "./mcp-env";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { readCodexGeneral, setCodexModel } from "./codex-general";
+import { buildLocalSettings, claudeLocalFile, readStoredLocal } from "./claude-local";
 import { buildCodexHooksFile, readStoredCodexHooks } from "./codex-hooks";
 import { newAllowRules, parseKitroomRules, readCodexRules, renderCodexRules } from "./codex-rules";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
@@ -294,7 +295,7 @@ export function writableFiles(ctx: PathContext): string[] {
   if (isProject(ctx)) {
     const claude = claudePaths(ctx).project;
     const codex = codexPaths(ctx).project;
-    return [claude.rulesFile, codex.rulesFile, codex.config, claude.mcpJson, claude.settings, codex.hooks, codex.kitroomRules];
+    return [claude.rulesFile, codex.rulesFile, codex.config, claude.mcpJson, claude.settings, claude.localSettings, codex.hooks, codex.kitroomRules];
   }
   const claude = claudePaths(ctx).global;
   const codex = codexPaths(ctx).global;
@@ -360,7 +361,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral, codexHooks, codexRules] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral, codexHooks, codexRules, localOff] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
@@ -373,6 +374,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     readCodexGeneral(ctx),
     readStoredCodexHooks(ctx),
     readCodexRules(ctx),
+    readStoredLocal(ctx),
   ]);
 
   const features: string[] = [];
@@ -634,6 +636,27 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
         settingsChanged = before !== after;
         changes.push({
           path: settingsPath,
+          action: before === null ? "create" : before === after ? "unchanged" : "modify",
+          before,
+          after,
+          beforeHash: before === null ? null : sha256(before),
+          unmanagedOverwrite: false,
+          merged: true,
+        });
+      }
+    }
+
+    // Claude Code settings.local.json (project only): just skillOverrides "off"
+    // entries and disabledMcpjsonServers (see claude-local.ts).
+    if (localOff) {
+      const path = claudeLocalFile(ctx);
+      assertWritable(ctx, path);
+      const before = await readOrNull(path);
+      const after = buildLocalSettings(before, localOff);
+      if (after !== null) {
+        produced.add(path);
+        changes.push({
+          path,
           action: before === null ? "create" : before === after ? "unchanged" : "modify",
           before,
           after,

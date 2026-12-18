@@ -1,8 +1,8 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
-import type { ItemPlace, ProjectReach, ReachKind, AnyPluginAction, AvailablePlugin, PluginAction, PluginActionResult, PluginLogEntry, PluginReport, StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
+import type { ClaudeLocalOff, ClaudeLocalState, ItemPlace, ProjectReach, ReachKind, AnyPluginAction, AvailablePlugin, PluginAction, PluginActionResult, PluginLogEntry, PluginReport, StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
 import type { CodexExecRule, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
-export type { ItemPlace, ProjectReach, ReachFrom, ReachItem, ReachKind, AnyPluginAction, MarketplaceAction, MarketplaceActionKind, AvailablePlugin, PluginAction, PluginActionKind, PluginActionResult, PluginLogEntry, PluginScope, PluginComponents, PluginInfo, PluginOrigin, PluginReport, MarketplaceInfo, StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
+export type { ClaudeLocalOff, ClaudeLocalState, ItemPlace, ProjectReach, ReachFrom, ReachItem, ReachKind, AnyPluginAction, MarketplaceAction, MarketplaceActionKind, AvailablePlugin, PluginAction, PluginActionKind, PluginActionResult, PluginLogEntry, PluginScope, PluginComponents, PluginInfo, PluginOrigin, PluginReport, MarketplaceInfo, StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
 /** What the renderer sees of an apply (manifests hold secrets and stay in the main process). */
 export interface ApplySummary {
@@ -268,6 +268,10 @@ export interface KitroomApi {
   unmanageOutputStyles(): Promise<void>;
 
   /** Claude Code keybindings (global only), or null if not managed / project scope. */
+  /** Skills and .mcp.json servers turned off in this project for you only (#10). Project scope only. */
+  getLocalOff(): Promise<ClaudeLocalState>;
+  saveLocalOff(off: ClaudeLocalOff): Promise<ClaudeLocalState>;
+  unmanageLocalOff(): Promise<void>;
   getKeybindings(): Promise<ManagedKeybindings | null>;
   saveKeybindings(bindings: ManagedKeybindings): Promise<ManagedKeybindings>;
   importKeybindings(): Promise<{ bindings: number }>;
@@ -404,6 +408,9 @@ export const IPC = {
   deleteOutputStyle: "forge:delete-output-style",
   importOutputStyles: "forge:import-output-styles",
   unmanageOutputStyles: "forge:unmanage-output-styles",
+  getLocalOff: "forge:get-local-off",
+  saveLocalOff: "forge:save-local-off",
+  unmanageLocalOff: "forge:unmanage-local-off",
   getKeybindings: "forge:get-keybindings",
   saveKeybindings: "forge:save-keybindings",
   importKeybindings: "forge:import-keybindings",
