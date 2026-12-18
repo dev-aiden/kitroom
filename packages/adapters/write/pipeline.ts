@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseYaml } from "yaml";
-import { RULESYNC_TARGET, WRITABLE_AGENT_TOOLS, type ToolId } from "@kitroom/model";
+import { RULESYNC_TARGET, WRITABLE_AGENT_TOOLS, type ReloadKind, type ToolId } from "@kitroom/model";
 import { claudePaths } from "../claude/paths";
 import { codexPaths } from "../codex/paths";
 import { isSensitive } from "../shared/read-utils";
@@ -39,11 +39,13 @@ import { codexRulesyncEntry } from "./mcp-env";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
 import { readCodexGeneral, setCodexModel } from "./codex-general";
+import { buildLocalSettings, claudeLocalFile, readStoredLocal } from "./claude-local";
 import { buildCodexHooksFile, readStoredCodexHooks } from "./codex-hooks";
 import { newAllowRules, parseKitroomRules, readCodexRules, renderCodexRules } from "./codex-rules";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
 import { maskClaudeDef, maskerFor } from "./display";
+import { sessionReloadKinds } from "./session-reload";
 import { agentLoss, mcpLoss, ruleLoss, skillLoss, type LossyItem } from "./lossy";
 import { editedOutside, managedPartsHash, sharedFiles } from "./managed-parts";
 import { mcpHasLiteralSecret, newTokens, unignoredEnvFiles, type TokenKind } from "./secret-lint";
@@ -205,6 +207,8 @@ export interface ChangeSet {
   warnings: Warning[];
   /** Set when commands are planned but the Claude Code CLI cannot be used. */
   blocked?: ClaudeUnavailable;
+  /** Kinds of Claude Code configuration this changes, to say how open sessions pick them up (#13). */
+  reload?: ReloadKind[];
 }
 
 export interface ManifestEntry {
@@ -294,7 +298,7 @@ export function writableFiles(ctx: PathContext): string[] {
   if (isProject(ctx)) {
     const claude = claudePaths(ctx).project;
     const codex = codexPaths(ctx).project;
-    return [claude.rulesFile, codex.rulesFile, codex.config, claude.mcpJson, claude.settings, codex.hooks, codex.kitroomRules];
+    return [claude.rulesFile, codex.rulesFile, codex.config, claude.mcpJson, claude.settings, claude.localSettings, codex.hooks, codex.kitroomRules];
   }
   const claude = claudePaths(ctx).global;
   const codex = codexPaths(ctx).global;
@@ -360,7 +364,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
   // rulesync writes paths relative to the user's home (global) or the project folder.
   const realRoot = project ? ctx.project : ctx.home;
   const state = await readState(ctx);
-  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral, codexHooks, codexRules] = await Promise.all([
+  const [agents, skills, rule, mcp, permissions, hooks, general, outputStyles, keybindings, codexGeneral, codexHooks, codexRules, localOff] = await Promise.all([
     listAgents(ctx),
     listSkills(ctx),
     readManagedRule(ctx),
@@ -373,6 +377,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
     readCodexGeneral(ctx),
     readStoredCodexHooks(ctx),
     readCodexRules(ctx),
+    readStoredLocal(ctx),
   ]);
 
   const features: string[] = [];
@@ -644,6 +649,27 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       }
     }
 
+    // Claude Code settings.local.json (project only): just skillOverrides "off"
+    // entries and disabledMcpjsonServers (see claude-local.ts).
+    if (localOff) {
+      const path = claudeLocalFile(ctx);
+      assertWritable(ctx, path);
+      const before = await readOrNull(path);
+      const after = buildLocalSettings(before, localOff);
+      if (after !== null) {
+        produced.add(path);
+        changes.push({
+          path,
+          action: before === null ? "create" : before === after ? "unchanged" : "modify",
+          before,
+          after,
+          beforeHash: before === null ? null : sha256(before),
+          unmanagedOverwrite: false,
+          merged: true,
+        });
+      }
+    }
+
     // Item files Kitroom wrote earlier that are no longer produced → remove them,
     // unless the user edited them since. Shared files are never deleted.
     for (const [path, hash] of Object.entries(state.managed)) {
@@ -787,6 +813,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       commands,
       warnings,
       blocked: pendingCommands && !runners.claude ? (runners.claudeUnavailable ?? "not-found") : undefined,
+      reload: sessionReloadKinds(ctx, changes, commands),
     };
   } finally {
     await rm(stagingRoot, { recursive: true, force: true });

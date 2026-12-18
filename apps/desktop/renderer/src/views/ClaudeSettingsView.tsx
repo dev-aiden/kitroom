@@ -25,24 +25,25 @@ import {
   type ManagedPermissions,
   type PermissionAction,
 } from "@kitroom/model";
-import type { WriteScope } from "../../../shared/api";
+import type { ClaudeLocalState, WriteScope } from "../../../shared/api";
 import { Field } from "../components/Form";
 import type { GalleryTemplate } from "@kitroom/model/gallery";
 import { useApplyFlow } from "../apply-flow";
 import { TemplatePicker } from "../components/TemplatePicker";
+import { PluginsPanel } from "../components/PluginsPanel";
 import { errorText } from "../format";
 import { useLang, useT } from "../i18n";
 
 type Flow = ReturnType<typeof useApplyFlow>;
-type Section = "general" | "permissions" | "hooks" | "outputStyles" | "keybindings";
-const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles", "keybindings"];
+type Section = "general" | "permissions" | "hooks" | "outputStyles" | "keybindings" | "localOff" | "plugins";
+const SECTIONS: readonly Section[] = ["general", "permissions", "hooks", "outputStyles", "keybindings", "localOff", "plugins"];
 
 /** Claude Code settings.json: general settings, permissions and hooks. */
 export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; shortPath(path: string): string }) {
   const t = useT();
   const flow = useApplyFlow(shortPath);
   const [section, setSection] = useState<Section>("general");
-  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false, keybindings: false });
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ general: false, permissions: false, hooks: false, outputStyles: false, keybindings: false, localOff: false, plugins: false });
   const anyDirty = Object.values(dirty).some(Boolean);
   const onDirty = useCallback((s: Section, d: boolean) => setDirty((x) => (x[s] === d ? x : { ...x, [s]: d })), []);
 
@@ -89,6 +90,12 @@ export function ClaudeSettingsView({ scope, shortPath }: { scope: WriteScope; sh
         </div>
         <div className={section === "keybindings" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <KeybindingsPanel flow={flow} scope={scope} active={section === "keybindings"} onDirty={(d) => onDirty("keybindings", d)} />
+        </div>
+        <div className={section === "localOff" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <LocalOffPanel key={scope} flow={flow} scope={scope} active={section === "localOff"} onDirty={(d) => onDirty("localOff", d)} />
+        </div>
+        <div className={section === "plugins" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <PluginsPanel key={scope} active={section === "plugins"} />
         </div>
       </section>
 
@@ -1140,6 +1147,115 @@ function KeybindingsPanel({ flow, scope, active, onDirty }: { flow: Flow; scope:
         {dirty && <span className="self-center text-xs text-amber-400">{t("agents.unsaved")}</span>}
       </div>
       {picking && <TemplatePicker kind="keybindings" onPick={addTemplate} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// off in this project (#10)
+
+function LocalOffPanel({ flow, scope, active, onDirty }: { flow: Flow; scope: WriteScope; active: boolean; onDirty(dirty: boolean): void }) {
+  const t = useT();
+  const [state, setState] = useState<ClaudeLocalState | undefined>(undefined);
+  const [skills, setSkills] = useState<string[]>([]);
+  const [mcpjson, setMcpjson] = useState<string[]>([]);
+
+  const show = (s: ClaudeLocalState) => {
+    setState(s);
+    setSkills(s.off.skills);
+    setMcpjson(s.off.mcpjson);
+  };
+  const load = useCallback(async () => show(await window.kitroom.getLocalOff()), []);
+  useEffect(() => {
+    if (active && state === undefined && scope === "project") load().catch((e) => flow.setError(errorText(e)));
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  const dirty = state !== undefined && (!same(skills, state.off.skills) || !same(mcpjson, state.off.mcpjson));
+  useEffect(() => onDirty(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (scope !== "project") return <div className="flex flex-1 items-center justify-center px-8 text-center text-neutral-400">{t("localOff.projectOnly")}</div>;
+  if (state === undefined) return null;
+
+  const toggle = (list: string[], set: (v: string[]) => void, name: string, on: boolean) => set(on ? list.filter((n) => n !== name) : [...list, name]);
+
+  async function save() {
+    flow.setError(null);
+    try {
+      show(await window.kitroom.saveLocalOff({ skills, mcpjson }));
+      flow.setNotice({ text: t("localOff.saved") });
+    } catch (e) {
+      flow.setError(errorText(e));
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 text-sm">
+      <p className="text-xs text-neutral-500">{t("localOff.where")}</p>
+      <section className="space-y-1">
+        <h3 className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">{t("localOff.skills")}</h3>
+        {state.skills.length === 0 ? (
+          <p className="text-xs text-neutral-500">{t("reach.none")}</p>
+        ) : (
+          <ul className="divide-y divide-neutral-800 rounded border border-neutral-800">
+            {state.skills.map((s) => {
+              const on = !skills.includes(s.name);
+              return (
+                <li key={s.name} className="flex items-center gap-2 px-2 py-1 text-xs">
+                  <label className="flex min-w-0 flex-1 items-center gap-2">
+                    <input type="checkbox" checked={on} onChange={() => toggle(skills, setSkills, s.name, on)} />
+                    <span className={`truncate ${on ? "text-neutral-200" : "text-neutral-500 line-through"}`}>{s.name}</span>
+                  </label>
+                  <span className="shrink-0 text-neutral-500">{t(s.from === "global" ? "reach.from.global" : "reach.from.project")}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="text-xs text-neutral-500">{t("localOff.pluginSkills")}</p>
+      </section>
+      <section className="space-y-1">
+        <h3 className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">{t("localOff.mcp")}</h3>
+        {state.mcpjson.length === 0 ? (
+          <p className="text-xs text-neutral-500">{t("localOff.noMcpjson")}</p>
+        ) : (
+          <ul className="divide-y divide-neutral-800 rounded border border-neutral-800">
+            {state.mcpjson.map((name) => {
+              const on = !mcpjson.includes(name);
+              return (
+                <li key={name} className="flex items-center gap-2 px-2 py-1 text-xs">
+                  <label className="flex min-w-0 flex-1 items-center gap-2">
+                    <input type="checkbox" checked={on} onChange={() => toggle(mcpjson, setMcpjson, name, on)} />
+                    <span className={`truncate ${on ? "text-neutral-200" : "text-neutral-500 line-through"}`}>{name}</span>
+                  </label>
+                  <span className="shrink-0 text-neutral-500">.mcp.json</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {state.otherMcp.length > 0 && <p className="text-xs text-neutral-500">{t("localOff.otherMcp", { names: state.otherMcp.join(", ") })}</p>}
+      </section>
+      <p className="text-xs text-neutral-500">{t("localOff.reload")}</p>
+      <div className="flex gap-2">
+        <button className="btn-primary" onClick={save} disabled={!dirty && state.managed}>
+          {t("agents.save")}
+        </button>
+        {state.managed && (
+          <button
+            className="btn"
+            onClick={async () => {
+              if (!confirm(t("localOff.unmanageConfirm"))) return;
+              await window.kitroom.unmanageLocalOff();
+              await load();
+            }}
+          >
+            {t("rules.unmanage")}
+          </button>
+        )}
+        {dirty && <span className="self-center text-xs text-amber-400">{t("agents.unsaved")}</span>}
+        {!state.managed && !dirty && <span className="self-center text-xs text-neutral-500">{t("localOff.notManaged")}</span>}
+      </div>
     </div>
   );
 }

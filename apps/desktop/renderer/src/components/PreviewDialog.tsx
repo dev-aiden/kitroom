@@ -5,6 +5,7 @@ import { Badge } from "./Badges";
 import { lossText } from "./CodexLoss";
 import { DiffView } from "./DiffView";
 import { TOOL_LABEL } from "./Form";
+import { SessionReloadNote } from "./SessionReload";
 
 const ACTION_STYLE: Record<Change["action"], string> = {
   create: "border-emerald-800 text-emerald-300",
@@ -198,6 +199,8 @@ export function PreviewDialog({ set, busy, error, shortPath, onApply, onCancel }
             );
           })}
         </ul>
+
+        {total > 0 && <SessionReloadNote kinds={set.reload} />}
 
         {error && <div className="border-t border-red-900 bg-red-950/50 px-5 py-2 text-xs text-red-300">{error}</div>}
 

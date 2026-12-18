@@ -111,7 +111,7 @@
 - rulesync `permissions`는 Claude Code 대상으로만 따로 실행(워커 `runs`). rulesync의 Codex 변환은 샌드박스 프로필(`default_permissions`)·승인 정책을 바꾸므로 쓰지 않는다 (#49, 아래 Codex 명령 규칙)
 - 실제 settings.json을 스테이징에 복사하고, rulesync 결과에서 allow/ask/deny 목록만 꺼내 원래 파일에 넣는다(`patchClaudeSettings`). rulesync가 더하는 `$schema`·정렬·모양 변경은 반영하지 않으며, 순서만 다르면 원래 파일 유지
 - 관리하는 도구(분류)의 규칙은 통째로 바뀌므로, Kitroom 목록에 없는 규칙이 지워지면 `removed-permissions` 경고. 가져오기는 rulesync가 다른 모양으로 쓰는 규칙(`Bash(*)`, `Write(…)`)·여러 목록 규칙과 그 도구의 규칙 전체를 남겨 둔다
-- 미리보기에서 settings.json의 `env` 값과 비밀값 같은 키는 가린다(`maskClaudeSettings`). `settings.local.json`·managed settings는 쓰지 않음
+- 미리보기에서 settings.json의 `env` 값과 비밀값 같은 키는 가린다(`maskClaudeSettings`). managed settings는 쓰지 않음. `settings.local.json`은 "이 프로젝트에서 끄기"(#10)의 두 키만 쓴다
 - "Claude 설정" 탭(일반·권한·Hooks)은 Claude Code가 감지·사용 중일 때만 보인다
 - settings.json은 `claude-settings.ts`의 `buildClaudeSettings` 한 곳에서 권한·hooks를 함께 만든다
 
@@ -204,6 +204,33 @@
 - 이름·횟수·마지막 날짜만 돌려주고 대화 내용·인자는 남기지 않는다. 저장하지 않음. 인증 파일은 읽지 않음
 - 프로젝트 범위: Claude는 경로로 만든 폴더 이름, Codex는 `session_meta`의 `cwd`. 최근 수정 파일부터 5000개까지
 - 형식이 공개되지 않아 읽지 못한 파일은 `unreadable`로 따로 센다(안 씀으로 보지 않음)
+
+### Claude Code 플러그인 (`claude-plugins.ts`, `claude-plugin-actions.ts`, #5·#6)
+- 목록은 공식 CLI JSON(`claude plugin list --json`, `marketplace list --json`, `--available`)으로 읽는다. 상태 파일(`installed_plugins.json` 등)은 형식이 문서에 없으므로 읽지 않는다. 플러그인 내용은 설치 폴더를 표준 구조·manifest 경로대로 이름만 센다(경로 탈출·링크 거부). MCP 정의 값은 렌더러로 보내지 않는다
+- 바꾸기는 `claude plugin install|uninstall|enable|disable <id> --scope … --json`만 쓴다. `enabledPlugins`를 직접 고치지 않는다. `-y`(마켓플레이스 설치 명령 수락)는 넘기지 않고, uninstall은 `--keep-data`, `--prune`은 쓰지 않는다
+- 메인은 id·종류·범위를 검사(`checkPluginAction`)한 뒤 새로 읽은 목록으로 다시 확인(`checkAgainstReport`): 조직 필수·managed·session·마켓플레이스 아닌 것·다른 프로젝트의 설치는 바꾸지 않고, `@synced`는 사용자 범위 켜기/끄기만
+- 실행 전 그 범위의 settings 파일을 `~/.kitroom/backups/plugins/`(0600)에 복사하고 `plugin-log.json`에 남긴다. 되돌리기는 반대 명령 실행(백업을 덮어쓰지 않음 — 그 사이 다른 설정이 바뀌었을 수 있음). "이미 그 상태"는 바뀐 것 없음으로 기록, 되돌리기 대상 아님
+- 마켓플레이스(#7): `claude plugin marketplace add <source> --scope …`·`update <name>`·`remove <name>`(--scope 없이 → 모든 범위). source는 한 인자로 넘기므로 Windows cmd에서 뜻이 없는 글자만 허용(공백·따옴표·& | < > ^ % ! 거부, `-`로 시작 거부). remove는 그 마켓플레이스의 플러그인 제거·옵션/비밀값/데이터 삭제가 따라오므로 되돌리기 없음(확인 창에 플러그인 목록). add의 되돌리기는 새로 생긴 이름을 기록해 두고, 그 마켓플레이스 플러그인이 설치돼 있지 않을 때만 같은 범위에서 remove. claude.ai 호스팅 마켓플레이스는 바꾸지 않음
+- 열린 세션은 `/reload-plugins`나 재시작 뒤 반영(공식 문서)
+
+### 이 프로젝트에서 끄기 (`write/claude-local.ts`, #10)
+- Claude Code 공식 방법만: 스킬은 `skillOverrides: {이름: "off"}`(마켓플레이스 플러그인 스킬은 안 됨), `.mcp.json` 서버는 `disabledMcpjsonServers`. `/skills` 메뉴처럼 `.claude/settings.local.json`(나만)에 쓴다. 프로젝트 범위만
+- 원본 `source/claude-local.json`은 꺼 둔 이름 목록. 쓸 때는 "off" 값 항목과 `disabledMcpjsonServers`만 바꾸고 다른 키·다른 상태(name-only 등)는 유지. 관리 전에는 파일에 있는 대로 보여 주고 저장하면 관리 시작. 관리 중단해도 파일은 남김
+- settings.local.json은 공유 파일(`parts` = 꺼 둔 목록)이라 Claude Code가 다른 키를 저장해도 drift가 아니다. "이 내용 유지"는 파일의 목록을 다시 가져온다
+- 내 MCP 서버(사용자 범위)의 프로젝트별 끄기는 `~/.claude.json`의 `disabledMcpServers`뿐이라 하지 않고 `/mcp`를 안내한다. Codex는 프로젝트 config.toml이 `mcp_servers.<id>.enabled`·`skills.config`를 어떻게 합치는지 확인 전까지 하지 않는다
+
+### 적용 범위 보기 (`reach.ts`, #8·#9)
+- 읽기 전용. Kitroom 목록이 아니라 각 도구의 파일(`READERS`)에서 읽어 밖에서 만든 항목도 포함한다. 이름·출처(전역/프로젝트/로컬/플러그인)·켜짐만 보내고 MCP 정의는 보내지 않는다
+- 프로젝트는 `~/.kitroom/projects/*/project.json`에 있고 지금 존재하는 폴더(최대 50개)와 지금 연 프로젝트만. 메인은 이 목록에 있는 경로만 받는다
+- 프로젝트별(#9)은 그 폴더에서 `claude plugin list --json`을 돌려 켜진 플러그인(user·managed·synced, 또는 projectPath가 그 프로젝트)의 구성 요소를 `플러그인:이름`으로 더한다. 항목별(#8)은 플러그인을 넣지 않는다
+- 같은 이름이 여러 곳에 있으면 모두 보여 줄 뿐, 도구가 어느 쪽을 쓰는지는 판단하지 않는다(확인 안 됨)
+
+### 열린 세션 반영 안내 (#13)
+- 적용이 바꾸는 Claude Code 설정 종류(`write/session-reload.ts`, 경로만 보고 settings.json은 `model`·`effortLevel` 변경만 확인)를 미리보기 `reload`로 주고, 렌더러가 미리보기 아래와 적용 후 막대에 안내한다
+- 반영 방식은 `packages/model/session-reload.ts`의 `CLAUDE_RELOAD` 한 곳. 공식 문서(2026-12) 기준: 에이전트·스킬·설정 파일 자동, CLAUDE.md `/clear`·`/compact`, model·effortLevel `/model`·`/effort`, `.mcp.json` 재시작. 전역 MCP·출력 스타일·단축키는 문서에 없어 `unknown`. 실행 중인 세션에 신호를 보내거나 우회하지 않는다. Codex는 문서 확인 전까지 안내하지 않음
+
+### IDE 확장 (#11·#12) — 아직 만들지 않음
+- VS Code·IntelliJ 확장은 별도 패키지·배포·스토어 등록이 필요해 범위를 정한 뒤 만든다. 만들 때는 앱과 로컬로만 통신(포트 대신 파일·소켓, 외부 요청 없음)하고 쓰기는 앱의 미리보기·백업을 그대로 탄다
 
 ### 네트워크
 - 앱이 스스로 하는 네트워크 요청은 새 버전 확인뿐이다(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음

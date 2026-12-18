@@ -62,6 +62,25 @@ import {
   switchProfile,
   parityReport,
   readUsage,
+  readPlugins,
+  readAvailablePlugins,
+  checkPluginAction,
+  checkMarketplaceAction,
+  checkAgainstReport,
+  readPluginsHere,
+  localState,
+  saveLocal,
+  unmanageLocal,
+  itemPlaces,
+  knownProjects,
+  projectReach,
+  reachNames,
+  scan,
+  runPluginAction,
+  readPluginLog,
+  undoPluginAction,
+  canUndo,
+  type ClaudeOutputRunner,
   type ParityKind,
   type ConflictKind,
   resolveImportConflict,
@@ -123,11 +142,14 @@ import {
 } from "@kitroom/adapters";
 import { IPC, type ApplyResult, type WriteScope } from "../shared/api";
 import { cliEnv, findCli, resolvedPath } from "./shell-env";
+import { readSettings } from "./settings";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORKER = join(here, "rulesync-worker.js");
 const PREVIEW_TTL_MS = 10 * 60_000;
 const CLI_TIMEOUT_MS = 60_000;
+// Installing can clone a marketplace or plugin repository first.
+const PLUGIN_TIMEOUT_MS = 5 * 60_000;
 
 /** Runs rulesync in an Electron utility process (a separate Node process). */
 const utilityRunner: WorkerRunner = ({ env, cwd }) =>
@@ -172,6 +194,43 @@ async function claudeRunner(): Promise<ClaudeCliRunner | null> {
         else reject(new Error(`claude ${args.slice(0, 3).join(" ")} failed (exit ${code}): ${stderr.trim().slice(-300)}`));
       });
       child.stdin.end(stdin ?? "");
+    });
+}
+
+/** Runs a `claude` command in `cwd` and returns its stdout, or null without the CLI. */
+async function claudeOutputRunner(cwd: string, timeoutMs = CLI_TIMEOUT_MS): Promise<ClaudeOutputRunner | null> {
+  const binary = await findCli("claude");
+  if (!binary) return null;
+  const env = await cliEnv();
+  return (args) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(binary, args, {
+        env,
+        cwd,
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(binary),
+        windowsHide: true,
+      });
+      let stdout = "";
+      let stderr = "";
+      const timer = setTimeout(() => {
+        child.kill();
+        reject(new Error(`claude ${args.slice(0, 3).join(" ")} timed out`));
+      }, timeoutMs);
+      child.stdout.on("data", (d) => {
+        if (stdout.length < 4 * 1024 * 1024) stdout += d;
+      });
+      child.stderr.on("data", (d) => (stderr += d));
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      child.on("exit", (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve(stdout);
+        // `--json` commands print their result line even when they fail.
+        else reject(Object.assign(new Error(`claude ${args.slice(0, 3).join(" ")} failed (exit ${code}): ${stderr.trim().slice(-300)}`), { stdout }));
+      });
     });
 }
 
@@ -401,6 +460,75 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const d = typeof days === "number" && [7, 30, 90].includes(days) ? days : 30;
     return readUsage(ctx(), writeScope, d);
   });
+  // Where items are in effect (#8, #9): read-only, names and origins only. The
+  // project must be one Kitroom keeps lists for, or the open one.
+  const reachHome = () => ({ home: homedir(), project: "", env: process.env });
+  const reachList = async () => {
+    const list = await knownProjects(reachHome());
+    const open = currentProject();
+    return open && !list.includes(open) ? [...list, open].sort((a, b) => a.localeCompare(b)) : list;
+  };
+  const reachTools = async () => {
+    const [scanned, settings] = await Promise.all([scan({ ...reachHome(), env: await cliEnv() }), readSettings(reachHome())]);
+    return scanned.tools.filter((t) => t.detected && !settings.disabledTools.includes(t.id)).map((t) => t.id);
+  };
+  handle(IPC.reachProjects, reachList);
+  handle(IPC.reachProject, async (project: unknown) => {
+    if (typeof project !== "string" || !(await reachList()).includes(project)) throw new Error("Unknown project.");
+    const tools = await reachTools();
+    let plugins: Awaited<ReturnType<typeof readPluginsHere>> | { error: string } | null = null;
+    if (tools.includes("claude")) {
+      const run = await claudeOutputRunner(project);
+      plugins = run ? await readPluginsHere(run, project).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) })) : { error: "Claude Code CLI not found." };
+    }
+    return projectReach(homedir(), process.env, project, tools, plugins);
+  });
+  handle(IPC.reachNames, async () => reachNames(homedir(), process.env, await reachList(), await reachTools()));
+  handle(IPC.reachItem, async (kind: unknown, name: unknown) => {
+    if (kind !== "skill" && kind !== "agent" && kind !== "mcp") throw new Error("Unknown kind.");
+    if (typeof name !== "string" || !name || name.length > 200) throw new Error("Unknown name.");
+    return itemPlaces(homedir(), process.env, await reachList(), await reachTools(), kind, name);
+  });
+  // Read-only: the official CLI lists plugins; project and local installs depend on
+  // the folder it runs in, so it runs in the current project for the project scope.
+  handle(IPC.listPlugins, async () => {
+    const c = ctx();
+    const run = await claudeOutputRunner(c.project || homedir());
+    if (!run) throw new Error("Claude Code CLI not found.");
+    return readPluginsHere(run, c.project);
+  });
+  handle(IPC.listAvailablePlugins, async () => {
+    const c = ctx();
+    const run = await claudeOutputRunner(c.project || homedir(), PLUGIN_TIMEOUT_MS);
+    if (!run) throw new Error("Claude Code CLI not found.");
+    return readAvailablePlugins(run);
+  });
+  // The action is checked, then checked again against a fresh list, so that only a
+  // plugin installed here (or a new install) is changed. Kitroom never edits the
+  // settings file; the CLI does, after a backup.
+  handle(IPC.pluginAction, async (raw: unknown) => {
+    const c = ctx();
+    const action =
+      raw && typeof raw === "object" && (raw as { target?: unknown }).target === "marketplace" ? checkMarketplaceAction(raw, !!c.project) : checkPluginAction(raw, !!c.project);
+    const cwd = (action.scope ?? "user") === "user" ? c.project || homedir() : c.project;
+    const list = await claudeOutputRunner(cwd);
+    const run = await claudeOutputRunner(cwd, PLUGIN_TIMEOUT_MS);
+    if (!list || !run) throw new Error("Claude Code CLI not found.");
+    checkAgainstReport(action, await readPluginsHere(list, c.project), c.project);
+    return runPluginAction(c, action, run);
+  });
+  // Backup paths stay in the main process.
+  handle(IPC.pluginLog, async () => (await readPluginLog(ctx())).map(({ backups: _backups, ...e }) => ({ ...e, undoable: canUndo(e) })));
+  handle(IPC.undoPluginAction, async (at: unknown) => {
+    const c = ctx();
+    const entry = (await readPluginLog(c)).find((e) => e.at === String(at));
+    if (!entry) throw new Error("This plugin change can't be undone.");
+    const scope = entry.action.scope ?? "user";
+    if (scope !== "user" && !c.project) throw new Error("Open the same project first.");
+    const run = await claudeOutputRunner(scope === "user" ? c.project || homedir() : c.project, PLUGIN_TIMEOUT_MS);
+    if (!run) throw new Error("Claude Code CLI not found.");
+    return undoPluginAction(c, entry.at, run);
+  });
   // Profile ids are checked against a fixed pattern inside the adapter.
   handle(IPC.listProfiles, () => listProfiles(ctx()));
   handle(IPC.saveProfile, (name: unknown, id: unknown) => saveProfile(ctx(), String(name), id === undefined || id === null ? undefined : String(id)));
@@ -457,6 +585,15 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   handle(IPC.importOutputStyles, () => importOutputStyles(ctx()));
   handle(IPC.unmanageOutputStyles, () => unmanageOutputStyles(ctx()));
 
+  handle(IPC.getLocalOff, () => localState(ctx()));
+  handle(IPC.saveLocalOff, async (off: unknown) => {
+    const c = ctx();
+    const o = (off ?? {}) as { skills?: unknown; mcpjson?: unknown };
+    if (!Array.isArray(o.skills) || !Array.isArray(o.mcpjson)) throw new Error("Invalid lists.");
+    await saveLocal(c, { skills: o.skills as string[], mcpjson: o.mcpjson as string[] });
+    return localState(c);
+  });
+  handle(IPC.unmanageLocalOff, () => unmanageLocal(ctx()));
   handle(IPC.getKeybindings, () => readManagedKeybindings(ctx()));
   handle(IPC.saveKeybindings, (k: ManagedKeybindings) => saveManagedKeybindings(ctx(), k));
   handle(IPC.importKeybindings, () => importKeybindings(ctx()));

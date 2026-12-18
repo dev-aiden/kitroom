@@ -18,6 +18,7 @@ import { importKeybindings, keybindingsFile, readStoredKeybindings, unmanageKeyb
 import { outputStylesDir, outputStylesSource, readStoredOutputStyles } from "./claude-output-styles";
 import { readManagedRule, saveManagedRule } from "./config-store";
 import { importAgents, importSkills } from "./import";
+import { claudeLocalFile, readLocalFile, readStoredLocal, saveLocal } from "./claude-local";
 import { editedOutside, managedPartsHash } from "./managed-parts";
 import { importPermissions, readManagedPermissions, unmanagePermissions } from "./permissions";
 import { deleteAgent, deleteSkill, listAgents, listSkills, readState, writeAgent, writeFileAtomic, writeSkill, writeState } from "./store";
@@ -29,6 +30,7 @@ export type DriftTarget =
   | { kind: "rule"; tool: ToolId }
   | { kind: "outputStyle"; id: string }
   | { kind: "claudeSettings" }
+  | { kind: "claudeLocal" }
   | { kind: "keybindings" }
   | { kind: "codexHooks" };
 
@@ -62,6 +64,7 @@ export function driftTarget(ctx: PathContext, path: string): DriftTarget | null 
   const claude = claudePaths(ctx)[scope];
   const codex = codexPaths(ctx)[scope];
   if (path === claudeSettingsPath(ctx)) return { kind: "claudeSettings" };
+  if (ctx.project && path === claudeLocalFile(ctx)) return { kind: "claudeLocal" };
   if (!ctx.project && path === keybindingsFile(ctx)) return { kind: "keybindings" };
   if (path === claude.rulesFile) return { kind: "rule", tool: "claude" };
   if (path === codex.rulesFile) return { kind: "rule", tool: "codex" };
@@ -127,6 +130,11 @@ export async function adoptDrift(ctx: PathContext, path: string): Promise<void> 
         await unmanageGeneral(ctx);
         await importGeneral(ctx);
       }
+      break;
+    }
+    case "claudeLocal": {
+      if (!(await readStoredLocal(ctx))) throw new Error("Kitroom does not manage what is off in this project.");
+      await saveLocal(ctx, await readLocalFile(ctx));
       break;
     }
     case "codexHooks": {

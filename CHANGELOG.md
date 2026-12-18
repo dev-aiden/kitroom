@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **Plugins** in Claude settings: installed Claude Code plugins with where they are installed, whether they are on and what they contain (names only), and the added marketplaces, read with `claude plugin list --json` (#5). Turn plugins on or off, remove or install them through Claude Code's own `claude plugin` command, after a confirm that shows the command and the settings file it changes. Kitroom backs that file up first and lists each change with an undo that runs the opposite command (#6).
+- Marketplaces in Claude settings → Plugins: add one (`owner/repo`, a URL or a folder), update it or remove it through `claude plugin marketplace`, after a confirm. Removing lists the plugins Claude Code uninstalls with it and has no undo; undoing an add removes it again while none of its plugins is installed (#7).
+- **Where used…** on the Apply to bar: pick a project to see every skill, agent and MCP server each tool has there, with where it comes from (global, project, local or a Claude Code plugin), or pick an item to see every place it is (#8, #9). Read from the tools' own files, names only.
+- **Off in this project** in Claude settings (this project scope): uncheck skills and the project's `.mcp.json` servers to turn them off in this project for you only. Kitroom writes Claude Code's own `skillOverrides` and `disabledMcpjsonServers` into `.claude/settings.local.json` on apply, leaving the file's other keys alone (#10).
+- The preview and the bar after an apply say how already open Claude Code sessions pick each change up, from Claude Code's docs: skills, subagents and settings by themselves, `CLAUDE.md` after `/clear` or `/compact`, model and effort level with `/model` or `/effort`, `.mcp.json` servers in a new session. What the docs don't say is shown as not confirmed. Kitroom does not touch running sessions (#13).
 - Sync your own computers through git: a standard followed from git now has **Send to the repository…** under Propose to the standard. Kitroom shows the new version as a diff and, when you confirm, pushes it as one commit with your own git and sign-in, then follows it. Never forced: if another computer sent a version first, it is refused until you check for a new version.
 
 ## [0.5.0]

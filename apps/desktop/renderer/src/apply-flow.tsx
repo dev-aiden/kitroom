@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApplySummary, ChangeSet, DriftEntry } from "../../shared/api";
 import { PreviewDialog } from "./components/PreviewDialog";
+import { reloadLines } from "./components/SessionReload";
 import { TimelineDialog } from "./components/TimelineDialog";
 import { errorText } from "./format";
 import { useLang, useT } from "./i18n";
@@ -15,6 +16,8 @@ let carriedNotice: Notice | null = null;
 export interface Notice {
   text: string;
   undoId?: string;
+  /** Extra lines under the text (how open Claude Code sessions pick an apply up). */
+  lines?: string[];
 }
 
 /** `onChanged` runs after an apply or undo changed tool files (e.g. to reload lists that depend on them). */
@@ -95,7 +98,8 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
       await refreshDrift().catch(() => setDrift([]));
       changed.current?.();
       const n = result.manifest.fileCount + result.manifest.commandCount;
-      setNotice({ text: t("agents.applied", { n }), undoId: result.manifest.id });
+      const lines = reloadLines(t, preview.reload);
+      setNotice({ text: t("agents.applied", { n }), undoId: result.manifest.id, lines: lines.length ? [t("reload.title"), ...lines] : undefined });
     } catch (e) {
       setPreviewError(errorText(e));
     } finally {
@@ -141,8 +145,17 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
   const banners = (
     <>
       {notice && (
-        <div className="flex items-center gap-3 border-b border-emerald-900 bg-emerald-950/40 px-5 py-2 text-xs text-emerald-200">
-          <span>{notice.text}</span>
+        <div className="flex items-start gap-3 border-b border-emerald-900 bg-emerald-950/40 px-5 py-2 text-xs text-emerald-200">
+          <div>
+            <span>{notice.text}</span>
+            {notice.lines && (
+              <ul className="mt-1 space-y-0.5 text-emerald-200/80">
+                {notice.lines.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            )}
+          </div>
           {notice.undoId && (
             <button className="text-sky-300 hover:underline" onClick={() => undoApply(notice.undoId!)}>
               {t("action.undo")}

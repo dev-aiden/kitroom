@@ -10,6 +10,7 @@ import { claudePaths } from "../claude/paths";
 import { codexPaths } from "../codex/paths";
 import type { PathContext } from "../types";
 import { generalFrom } from "./claude-general";
+import { localOffFrom } from "./claude-local";
 import { codexGeneralPath } from "./codex-general";
 
 type Json = Record<string, unknown>;
@@ -23,12 +24,13 @@ function stable(v: unknown): string {
 }
 
 /** The shared files of the scope, by what they hold. */
-export function sharedFiles(ctx: PathContext): { settings: string; codexConfig: string; mcpJson: string | null } {
+export function sharedFiles(ctx: PathContext): { settings: string; codexConfig: string; mcpJson: string | null; localSettings: string | null } {
   const scope = ctx.project ? "project" : "global";
   return {
     settings: claudePaths(ctx)[scope].settings,
     codexConfig: codexPaths(ctx)[scope].config,
     mcpJson: ctx.project ? claudePaths(ctx).project.mcpJson : null,
+    localSettings: ctx.project ? claudePaths(ctx).project.localSettings : null,
   };
 }
 
@@ -54,6 +56,8 @@ export function managedPartsHash(ctx: PathContext, path: string, text: string, l
       // `model` counts only while Kitroom manages it (codex-general.ts). Without it
       // the fingerprint has the shape older versions recorded.
       part = !legacy && existsSync(codexGeneralPath(ctx)) ? { mcp: config.mcp_servers ?? null, model: config.model ?? null } : (config.mcp_servers ?? null);
+    } else if (path === f.localSettings) {
+      part = localOffFrom(JSON.parse(text));
     } else if (path === f.mcpJson) {
       part = (JSON.parse(text) as Json).mcpServers ?? null;
     } else {
