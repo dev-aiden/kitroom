@@ -3,7 +3,13 @@
 // `claude plugin` command after a confirm, a backup of the settings file it writes,
 // and are listed with an undo that runs the opposite command.
 import { useEffect, useState } from "react";
-import type { AvailablePlugin, PluginAction, PluginComponents, PluginInfo, PluginLogEntry, PluginReport, PluginScope } from "../../../shared/api";
+import type { AnyPluginAction, AvailablePlugin, MarketplaceAction, MarketplaceInfo, PluginAction, PluginComponents, PluginInfo, PluginLogEntry, PluginReport, PluginScope } from "../../../shared/api";
+
+type LogEntry = Omit<PluginLogEntry, "backups"> & { undoable: boolean };
+
+function isMarket(a: AnyPluginAction): a is MarketplaceAction {
+  return (a as MarketplaceAction).target === "marketplace";
+}
 import { errorText } from "../format";
 import { useT } from "../i18n";
 import { Badge } from "./Badges";
@@ -30,14 +36,22 @@ const SETTINGS_FILE: Record<PluginScope, string> = {
   local: ".claude/settings.local.json",
 };
 
-export function commandLine(a: PluginAction): string {
+export function commandLine(a: AnyPluginAction): string {
+  if (isMarket(a)) return a.kind === "add" ? `claude plugin marketplace add ${a.source} --scope ${a.scope}` : `claude plugin marketplace ${a.kind} ${a.name}`;
   return `claude plugin ${a.kind} ${a.id}${a.kind === "uninstall" ? " --keep-data" : ""} --scope ${a.scope}`;
+}
+
+/** The command that undoes a logged change. */
+function undoLine(e: LogEntry): string {
+  const a = e.action;
+  if (isMarket(a)) return `claude plugin marketplace remove ${e.added} --scope ${a.scope}`;
+  return commandLine({ ...a, kind: REVERSE[a.kind] });
 }
 
 export function PluginsPanel({ active }: { active: boolean }) {
   const t = useT();
   const [report, setReport] = useState<PluginReport | null>(null);
-  const [log, setLog] = useState<PluginLogEntry[]>([]);
+  const [log, setLog] = useState<LogEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -56,7 +70,20 @@ export function PluginsPanel({ active }: { active: boolean }) {
     }
   }
 
-  function confirmText(a: PluginAction): string {
+  function confirmText(a: AnyPluginAction): string {
+    if (isMarket(a)) {
+      if (a.kind === "update") return t("plugins.market.updateConfirm", { command: commandLine(a) });
+      if (a.kind === "remove") {
+        const from = report?.plugins.filter((p) => p.marketplace === a.name).map((p) => p.id) ?? [];
+        return [
+          t("plugins.market.removeConfirm", { command: commandLine(a) }),
+          from.length ? t("plugins.market.removePlugins", { list: [...new Set(from)].join(", ") }) : t("plugins.market.removeNoPlugins"),
+        ].join("\n\n");
+      }
+      return [t("plugins.market.addConfirm", { command: commandLine(a), file: SETTINGS_FILE[a.scope!] }), t("plugins.market.trust")]
+        .concat(a.scope === "project" ? [t("plugins.projectNote")] : [])
+        .join("\n\n");
+    }
     const lines = [t("plugins.confirm", { command: commandLine(a), file: SETTINGS_FILE[a.scope] })];
     if (a.kind === "install" || a.kind === "enable") lines.push(t("plugins.trust"));
     if (a.kind === "uninstall") lines.push(t("plugins.uninstallNote"));
@@ -64,13 +91,13 @@ export function PluginsPanel({ active }: { active: boolean }) {
     return lines.join("\n\n");
   }
 
-  async function act(a: PluginAction) {
+  async function act(a: AnyPluginAction) {
     if (!confirm(confirmText(a))) return;
     await finish(() => window.kitroom.pluginAction(a));
   }
 
-  async function undo(e: PluginLogEntry) {
-    if (!confirm(t("plugins.undoConfirm", { command: commandLine({ ...e.action, kind: REVERSE[e.action.kind] }) }))) return;
+  async function undo(e: LogEntry) {
+    if (!confirm(t("plugins.undoConfirm", { command: undoLine(e) }))) return;
     await finish(() => window.kitroom.undoPluginAction(e.at));
   }
 
@@ -130,16 +157,12 @@ export function PluginsPanel({ active }: { active: boolean }) {
             ) : (
               <ul className="divide-y divide-neutral-800 rounded border border-neutral-800">
                 {report.marketplaces.map((m) => (
-                  <li key={m.name} className="flex items-center gap-2 px-3 py-2 text-xs">
-                    <span className="font-medium text-neutral-200">{m.name}</span>
-                    <Badge className="border-neutral-700 text-neutral-400">{m.source}</Badge>
-                    {m.location && <span className="min-w-0 truncate text-neutral-500">{m.location}</span>}
-                    {m.ref && <span className="shrink-0 text-neutral-500">@{m.ref}</span>}
-                  </li>
+                  <MarketplaceRow key={m.name} market={m} busy={busy} onAct={act} />
                 ))}
               </ul>
             )}
           </section>
+          <AddMarketplaceForm hasProject={!!report.hasProject} busy={busy} onAdd={act} />
           <InstallForm report={report} busy={busy} onInstall={act} />
           {log.length > 0 && (
             <section className="space-y-2">
@@ -154,7 +177,7 @@ export function PluginsPanel({ active }: { active: boolean }) {
                       <code className="min-w-0 truncate text-neutral-300">{commandLine(e.action)}</code>
                       {!e.ok && <Badge className="border-neutral-700 text-neutral-500">{t("plugins.notChanged")}</Badge>}
                       {e.undoneAt && <Badge className="border-neutral-700 text-neutral-500">{t("plugins.undone")}</Badge>}
-                      {e.ok && !e.undoneAt && !e.undoes && (
+                      {e.undoable && (
                         <button className="btn ml-auto shrink-0" disabled={busy} onClick={() => undo(e)}>
                           {t("plugins.undo")}
                         </button>
@@ -173,7 +196,58 @@ export function PluginsPanel({ active }: { active: boolean }) {
 
 const REVERSE: Record<PluginAction["kind"], PluginAction["kind"]> = { install: "uninstall", uninstall: "install", enable: "disable", disable: "enable" };
 
-function InstallForm({ report, busy, onInstall }: { report: PluginReport; busy: boolean; onInstall(a: PluginAction): void }) {
+function MarketplaceRow({ market: m, busy, onAct }: { market: MarketplaceInfo; busy: boolean; onAct(a: AnyPluginAction): void }) {
+  const t = useT();
+  return (
+    <li className="flex items-center gap-2 px-3 py-2 text-xs">
+      <span className="font-medium text-neutral-200">{m.name}</span>
+      <Badge className="border-neutral-700 text-neutral-400">{m.source}</Badge>
+      {m.location && <span className="min-w-0 truncate text-neutral-500">{m.location}</span>}
+      {m.ref && <span className="shrink-0 text-neutral-500">@{m.ref}</span>}
+      {m.source !== "claudeai" && (
+        <span className="ml-auto flex shrink-0 gap-2">
+          <button className="btn" disabled={busy} onClick={() => onAct({ target: "marketplace", kind: "update", name: m.name })}>
+            {t("plugins.market.update")}
+          </button>
+          <button className="btn" disabled={busy} onClick={() => onAct({ target: "marketplace", kind: "remove", name: m.name })}>
+            {t("plugins.uninstall")}
+          </button>
+        </span>
+      )}
+    </li>
+  );
+}
+
+function AddMarketplaceForm({ hasProject, busy, onAdd }: { hasProject: boolean; busy: boolean; onAdd(a: AnyPluginAction): void }) {
+  const t = useT();
+  const [source, setSource] = useState("");
+  const [scope, setScope] = useState<PluginScope>("user");
+  const value = source.trim();
+  const valid = /^[A-Za-z0-9._~/\\:@#+=?-]{1,500}$/.test(value) && !value.startsWith("-");
+  const scopes: PluginScope[] = hasProject ? ["user", "project", "local"] : ["user"];
+  return (
+    <section className="space-y-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">{t("plugins.market.add")}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input min-w-0 flex-1 font-mono text-xs" placeholder="owner/repo" value={source} onChange={(e) => setSource(e.target.value)} />
+        <select className="input text-xs" value={scope} onChange={(e) => setScope(e.target.value as PluginScope)}>
+          {scopes.map((s) => (
+            <option key={s} value={s}>
+              {scopeLabel(t, s)}
+            </option>
+          ))}
+        </select>
+        <button className="btn" disabled={busy || !valid} onClick={() => onAdd({ target: "marketplace", kind: "add", source: value, scope })}>
+          {t("plugins.market.addButton")}
+        </button>
+      </div>
+      {value && !valid && <p className="text-xs text-amber-300">{t("plugins.market.badSource")}</p>}
+      <p className="text-xs text-neutral-500">{t("plugins.market.addNote")}</p>
+    </section>
+  );
+}
+
+function InstallForm({ report, busy, onInstall }: { report: PluginReport; busy: boolean; onInstall(a: AnyPluginAction): void }) {
   const t = useT();
   const [id, setId] = useState("");
   const [scope, setScope] = useState<PluginScope>("user");
@@ -235,7 +309,7 @@ function InstallForm({ report, busy, onInstall }: { report: PluginReport; busy: 
   );
 }
 
-function PluginRow({ plugin: p, open, busy, onAct, onToggle }: { plugin: PluginInfo; open: boolean; busy: boolean; onAct(a: PluginAction): void; onToggle(): void }) {
+function PluginRow({ plugin: p, open, busy, onAct, onToggle }: { plugin: PluginInfo; open: boolean; busy: boolean; onAct(a: AnyPluginAction): void; onToggle(): void }) {
   const t = useT();
   const counts = KINDS.filter((k) => p.components[k].length > 0);
   return (

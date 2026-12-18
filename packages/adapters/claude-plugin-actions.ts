@@ -10,10 +10,16 @@
 // Kitroom never accepts an install command a marketplace asks to run (`-y` /
 // `--accept-command`): without a terminal Claude Code then refuses the install,
 // and the user can run it in a terminal where they see the command.
+//
+// Marketplaces (#7) are added, refreshed and removed the same way
+// (`claude plugin marketplace add|update|remove`). Removing one from its last
+// scope also uninstalls its plugins and deletes their options and data, so it has
+// no undo; undoing an add removes the marketplace again only while none of its
+// plugins is installed.
 import { chmod, copyFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { claudePaths } from "./claude/paths";
-import type { ClaudeOutputRunner, PluginInfo, PluginReport } from "./claude-plugins";
+import { parseMarketplaceList, parsePluginList, readPlugins, type ClaudeOutputRunner, type PluginInfo, type PluginReport } from "./claude-plugins";
 import type { PathContext } from "./types";
 import { forgeHome } from "./write/store";
 
@@ -27,6 +33,25 @@ export interface PluginAction {
   scope: PluginScope;
 }
 
+export type MarketplaceActionKind = "add" | "remove" | "update";
+
+export interface MarketplaceAction {
+  target: "marketplace";
+  kind: MarketplaceActionKind;
+  /** For add: what `claude plugin marketplace add` takes (owner/repo, a URL, a path). */
+  source?: string;
+  /** For remove and update: the marketplace name the list shows. */
+  name?: string;
+  /** For add: the settings file to declare it in. Remove always covers every scope. */
+  scope?: PluginScope;
+}
+
+export type AnyPluginAction = PluginAction | MarketplaceAction;
+
+export function isMarketplaceAction(a: AnyPluginAction): a is MarketplaceAction {
+  return (a as MarketplaceAction).target === "marketplace";
+}
+
 export interface PluginActionResult {
   ok: boolean;
   /** Claude Code's own message, as written (control characters removed). */
@@ -38,11 +63,16 @@ export interface PluginActionResult {
 
 export interface PluginLogEntry {
   at: string;
-  action: PluginAction;
+  action: AnyPluginAction;
+  /** The command changed something (a no-op or a failure is logged with false). */
   ok: boolean;
   message: string;
-  /** The settings file copied before the command, if it existed. */
-  backup?: string;
+  /** Settings files copied before the command. */
+  backups?: string[];
+  /** For a marketplace add: the name it got, when it was new. */
+  added?: string;
+  /** Has no undo (marketplace remove and update). */
+  noUndo?: boolean;
   /** This entry was undone (by the entry with this time). */
   undoneAt?: string;
   /** This entry undid the one at that time. */
@@ -54,6 +84,11 @@ const SCOPES: readonly PluginScope[] = ["user", "project", "local"];
 const PART = "[A-Za-z0-9][A-Za-z0-9._-]{0,127}";
 const ID = new RegExp(`^${PART}@${PART}$`);
 const MAX_LOG = 200;
+const MARKETPLACE_KINDS: readonly MarketplaceActionKind[] = ["add", "remove", "update"];
+const NAME = new RegExp(`^${PART}$`);
+// Passed as one argument; on Windows the CLI shim runs through cmd.exe, so only
+// characters that mean nothing there are allowed (no spaces, quotes, & | < > ^ % !).
+const SOURCE = /^[A-Za-z0-9._~/\\:@#+=?-]{1,500}$/;
 
 /** Throws unless the action is one Kitroom runs. */
 export function checkPluginAction(a: unknown, hasProject: boolean): PluginAction {
@@ -68,6 +103,28 @@ export function checkPluginAction(a: unknown, hasProject: boolean): PluginAction
     throw new Error("A plugin synced from claude.ai can only be turned on or off for your user.");
   if (scope !== "user" && !hasProject) throw new Error("Choose a project first.");
   return { kind: kind as PluginActionKind, id, scope: scope as PluginScope };
+}
+
+/** Throws unless the marketplace action is one Kitroom runs. */
+export function checkMarketplaceAction(a: unknown, hasProject: boolean): MarketplaceAction {
+  if (!a || typeof a !== "object") throw new Error("invalid marketplace action");
+  const { kind, source, name, scope } = a as Record<string, unknown>;
+  if (typeof kind !== "string" || !MARKETPLACE_KINDS.includes(kind as MarketplaceActionKind)) throw new Error("unknown marketplace action");
+  if (kind === "add") {
+    if (typeof source !== "string" || !SOURCE.test(source) || source.startsWith("-"))
+      throw new Error("Use owner/repo, a URL or a folder path without spaces. For anything else, add it in a terminal.");
+    if (typeof scope !== "string" || !SCOPES.includes(scope as PluginScope)) throw new Error("unknown plugin scope");
+    if (scope !== "user" && !hasProject) throw new Error("Choose a project first.");
+    return { target: "marketplace", kind, source, scope: scope as PluginScope };
+  }
+  if (typeof name !== "string" || !NAME.test(name)) throw new Error("invalid marketplace name");
+  return { target: "marketplace", kind: kind as MarketplaceActionKind, name };
+}
+
+/** CLI arguments for a marketplace action. */
+export function marketplaceActionArgs(a: MarketplaceAction): string[] {
+  if (a.kind === "add") return ["plugin", "marketplace", "add", a.source!, "--scope", a.scope!, "--json"];
+  return ["plugin", "marketplace", a.kind, a.name!, "--json"];
 }
 
 /** CLI arguments for an action. */
@@ -133,28 +190,33 @@ async function writeLog(ctx: PathContext, log: PluginLogEntry[]): Promise<void> 
   await rename(tmp, path);
 }
 
-async function backup(ctx: PathContext, scope: PluginScope, file: string, at: string): Promise<string | undefined> {
-  if (!(await stat(file).catch(() => null))?.isFile()) return undefined;
-  const dir = join(forgeHome(ctx), "backups", "plugins");
-  await mkdir(dir, { recursive: true });
-  const target = join(dir, `${at.replace(/[:.]/g, "-")}-${scope}.json`);
-  await copyFile(file, target);
-  await chmod(target, 0o600).catch(() => undefined);
-  return target;
+function backupName(at: string, scope: PluginScope): string {
+  return `${at.replace(/[:.]/g, "-")}-${scope}.json`;
 }
 
-/**
- * Runs one action through the CLI, after backing up the settings file it writes,
- * and logs it. A failure from Claude Code is returned, not thrown.
- */
-export function runPluginAction(ctx: PathContext, action: PluginAction, run: ClaudeOutputRunner, undoes?: string): Promise<PluginActionResult> {
-  // One command at a time, so that two clicks never interleave their log writes.
-  const next = queue.then(() => runOne(ctx, action, run, undoes));
-  queue = next.catch(() => undefined);
-  return next;
+async function backup(ctx: PathContext, scopes: PluginScope[], at: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const scope of scopes) {
+    const file = pluginSettingsFile(ctx, scope);
+    if (!(await stat(file).catch(() => null))?.isFile()) continue;
+    const dir = join(forgeHome(ctx), "backups", "plugins");
+    await mkdir(dir, { recursive: true });
+    const target = join(dir, backupName(at, scope));
+    await copyFile(file, target);
+    await chmod(target, 0o600).catch(() => undefined);
+    out.push(target);
+  }
+  return out;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+
+/** One command at a time, so that two clicks never interleave their log writes. */
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const next = queue.then(fn);
+  queue = next.catch(() => undefined);
+  return next;
+}
 
 /** A log time no earlier entry has (entries are found by it). */
 function freshTime(log: PluginLogEntry[]): string {
@@ -163,21 +225,60 @@ function freshTime(log: PluginLogEntry[]): string {
   return new Date(t).toISOString();
 }
 
-async function runOne(ctx: PathContext, action: PluginAction, run: ClaudeOutputRunner, undoes?: string): Promise<PluginActionResult> {
-  const at = freshTime(await readPluginLog(ctx));
-  const saved = await backup(ctx, action.scope, pluginSettingsFile(ctx, action.scope), at);
-  let result: PluginActionResult;
+async function runArgs(run: ClaudeOutputRunner, args: string[]): Promise<PluginActionResult> {
   try {
-    result = parseActionResult(await run(pluginActionArgs(action)));
+    return parseActionResult(await run(args));
   } catch (e) {
     // A non-zero exit still prints the JSON result line.
     const out = (e as { stdout?: string }).stdout;
-    result = out ? parseActionResult(out) : { ok: false, message: clean((e as Error).message) };
+    const result = out ? parseActionResult(out) : { ok: false, message: clean((e as Error).message) };
     result.ok = result.ok && result.already === true;
+    return result;
+  }
+}
+
+async function marketplaceNames(run: ClaudeOutputRunner): Promise<Set<string> | null> {
+  try {
+    return new Set(parseMarketplaceList(await run(["plugin", "marketplace", "list", "--json"])).map((m) => m.name));
+  } catch {
+    return null;
+  }
+}
+
+async function runOne(ctx: PathContext, action: AnyPluginAction, run: ClaudeOutputRunner, undoes?: string): Promise<PluginActionResult> {
+  const at = freshTime(await readPluginLog(ctx));
+  const market = isMarketplaceAction(action);
+  // Remove covers every scope, so every settings file it may write is backed up.
+  const scopes: PluginScope[] = market
+    ? action.kind === "add"
+      ? [action.scope!]
+      : action.kind === "remove"
+        ? ctx.project
+          ? ["user", "project", "local"]
+          : ["user"]
+        : []
+    : [action.scope];
+  const backups = await backup(ctx, scopes, at);
+  const before = market && action.kind === "add" ? await marketplaceNames(run) : null;
+  const result = await runArgs(run, market ? marketplaceActionArgs(action) : pluginActionArgs(action));
+  let added: string | undefined;
+  if (before && result.ok && !result.already) {
+    const after = await marketplaceNames(run);
+    const fresh = after ? [...after].filter((n) => !before.has(n)) : [];
+    if (fresh.length === 1) added = fresh[0];
   }
   const log = await readPluginLog(ctx);
-  // Only a change is logged as undoable; "already in that state" changed nothing.
-  log.push({ at, action, ok: result.ok && !result.already, message: result.message, backup: saved, undoes });
+  log.push({
+    at,
+    action,
+    // "Already in that state" changed nothing.
+    ok: result.ok && !result.already,
+    message: result.message,
+    backups: backups.length ? backups : undefined,
+    added,
+    noUndo: market && (action.kind !== "add" || !added) ? true : undefined,
+    undoes,
+  });
   if (undoes && result.ok) {
     const target = log.find((e) => e.at === undoes);
     if (target) target.undoneAt = at;
@@ -186,12 +287,50 @@ async function runOne(ctx: PathContext, action: PluginAction, run: ClaudeOutputR
   return result;
 }
 
-/** Undoes a logged action by running the opposite command. */
+/**
+ * Runs one action through the CLI, after backing up the settings files it writes,
+ * and logs it. A failure from Claude Code is returned, not thrown.
+ */
+export function runPluginAction(ctx: PathContext, action: AnyPluginAction, run: ClaudeOutputRunner, undoes?: string): Promise<PluginActionResult> {
+  return serial(() => runOne(ctx, action, run, undoes));
+}
+
+/** Whether a logged change can be undone (ignoring what is installed now). */
+export function canUndo(e: PluginLogEntry): boolean {
+  return e.ok && !e.undoneAt && !e.undoes && !e.noUndo;
+}
+
+/**
+ * Undoes a logged action by running the opposite command. A marketplace add is
+ * undone only while none of its plugins is installed, since removing it would
+ * uninstall them.
+ */
 export async function undoPluginAction(ctx: PathContext, at: string, run: ClaudeOutputRunner): Promise<PluginActionResult> {
   await queue;
   const entry = (await readPluginLog(ctx)).find((e) => e.at === at);
-  if (!entry || !entry.ok || entry.undoneAt || entry.undoes) throw new Error("This plugin change can't be undone.");
-  return runPluginAction(ctx, reversePluginAction(entry.action), run, entry.at);
+  if (!entry || !canUndo(entry)) throw new Error("This plugin change can't be undone.");
+  const a = entry.action;
+  if (isMarketplaceAction(a)) {
+    const name = entry.added!;
+    const installed = parsePluginList(await run(["plugin", "list", "--json"])).filter((p) => p.id.endsWith(`@${name}`));
+    if (installed.length > 0) throw new Error(`Plugins from ${name} are installed. Remove them first, or remove the marketplace yourself.`);
+    // Only the declaration this add made.
+    const result = await serial(async () => {
+      const t = freshTime(await readPluginLog(ctx));
+      const backups = await backup(ctx, [a.scope!], t);
+      const r = await runArgs(run, ["plugin", "marketplace", "remove", name, "--scope", a.scope!, "--json"]);
+      const log = await readPluginLog(ctx);
+      log.push({ at: t, action: { target: "marketplace", kind: "remove", name }, ok: r.ok && !r.already, message: r.message, backups: backups.length ? backups : undefined, noUndo: true, undoes: entry.at });
+      if (r.ok) {
+        const target = log.find((e) => e.at === entry.at);
+        if (target) target.undoneAt = t;
+      }
+      await writeLog(ctx, log);
+      return r;
+    });
+    return result;
+  }
+  return runPluginAction(ctx, reversePluginAction(a), run, entry.at);
 }
 
 function samePath(a: string, b: string): boolean {
@@ -214,12 +353,27 @@ export function pluginActionScope(p: PluginInfo, project: string): PluginScope |
   return null;
 }
 
+/** The installed plugins, each with the scope at which Kitroom can change it here. */
+export async function readPluginsHere(run: ClaudeOutputRunner, project: string): Promise<PluginReport> {
+  const report = await readPlugins(run);
+  for (const p of report.plugins) p.changeScope = pluginActionScope(p, project) ?? undefined;
+  return { ...report, hasProject: !!project };
+}
+
 /**
  * Checks an action on an installed plugin against a fresh list: the plugin must be
  * installed at that scope here, and Kitroom must be allowed to change it. Installing
- * needs a marketplace plugin that is not installed at that scope yet.
+ * needs a marketplace plugin that is not installed at that scope yet. A marketplace
+ * must be in the list to be removed or refreshed, and not one hosted on claude.ai.
  */
-export function checkAgainstReport(a: PluginAction, report: PluginReport, project: string): void {
+export function checkAgainstReport(a: AnyPluginAction, report: PluginReport, project: string): void {
+  if (isMarketplaceAction(a)) {
+    if (a.kind === "add") return;
+    const m = report.marketplaces.find((x) => x.name === a.name);
+    if (!m) throw new Error("This marketplace isn't in the list.");
+    if (m.source === "claudeai") throw new Error("A marketplace hosted on claude.ai is changed on claude.ai.");
+    return;
+  }
   const here = report.plugins.filter((p) => p.id === a.id && pluginActionScope(p, project) === a.scope);
   if (a.kind === "install") {
     if (here.length > 0) throw new Error("This plugin is already installed there.");

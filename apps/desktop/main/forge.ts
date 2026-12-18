@@ -65,10 +65,13 @@ import {
   readPlugins,
   readAvailablePlugins,
   checkPluginAction,
+  checkMarketplaceAction,
   checkAgainstReport,
+  readPluginsHere,
   runPluginAction,
   readPluginLog,
   undoPluginAction,
+  canUndo,
   type ClaudeOutputRunner,
   type ParityKind,
   type ConflictKind,
@@ -454,7 +457,7 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
     const c = ctx();
     const run = await claudeOutputRunner(c.project || homedir());
     if (!run) throw new Error("Claude Code CLI not found.");
-    return readPlugins(run, c.project);
+    return readPluginsHere(run, c.project);
   });
   handle(IPC.listAvailablePlugins, async () => {
     const c = ctx();
@@ -467,21 +470,24 @@ export function registerForgeIpc(trusted: (event: IpcMainInvokeEvent) => boolean
   // settings file; the CLI does, after a backup.
   handle(IPC.pluginAction, async (raw: unknown) => {
     const c = ctx();
-    const action = checkPluginAction(raw, !!c.project);
-    const cwd = action.scope === "user" ? c.project || homedir() : c.project;
+    const action =
+      raw && typeof raw === "object" && (raw as { target?: unknown }).target === "marketplace" ? checkMarketplaceAction(raw, !!c.project) : checkPluginAction(raw, !!c.project);
+    const cwd = (action.scope ?? "user") === "user" ? c.project || homedir() : c.project;
     const list = await claudeOutputRunner(cwd);
     const run = await claudeOutputRunner(cwd, PLUGIN_TIMEOUT_MS);
     if (!list || !run) throw new Error("Claude Code CLI not found.");
-    checkAgainstReport(action, await readPlugins(list, c.project), c.project);
+    checkAgainstReport(action, await readPluginsHere(list, c.project), c.project);
     return runPluginAction(c, action, run);
   });
-  handle(IPC.pluginLog, async () => (await readPluginLog(ctx())).map(({ backup: _backup, ...e }) => e));
+  // Backup paths stay in the main process.
+  handle(IPC.pluginLog, async () => (await readPluginLog(ctx())).map(({ backups: _backups, ...e }) => ({ ...e, undoable: canUndo(e) })));
   handle(IPC.undoPluginAction, async (at: unknown) => {
     const c = ctx();
     const entry = (await readPluginLog(c)).find((e) => e.at === String(at));
     if (!entry) throw new Error("This plugin change can't be undone.");
-    if (entry.action.scope !== "user" && !c.project) throw new Error("Open the same project first.");
-    const run = await claudeOutputRunner(entry.action.scope === "user" ? c.project || homedir() : c.project, PLUGIN_TIMEOUT_MS);
+    const scope = entry.action.scope ?? "user";
+    if (scope !== "user" && !c.project) throw new Error("Open the same project first.");
+    const run = await claudeOutputRunner(scope === "user" ? c.project || homedir() : c.project, PLUGIN_TIMEOUT_MS);
     if (!run) throw new Error("Claude Code CLI not found.");
     return undoPluginAction(c, entry.at, run);
   });

@@ -9,7 +9,7 @@
 // their names before anything reaches the renderer.
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { pluginActionScope, type PluginScope } from "./claude-plugin-actions";
+import type { PluginScope } from "./claude-plugin-actions";
 
 /** Runs `claude <args>` and resolves with stdout; rejects on a non-zero exit. */
 export type ClaudeOutputRunner = (args: string[]) => Promise<string>;
@@ -375,7 +375,7 @@ export async function pluginComponents(root: string): Promise<{ components: Plug
 }
 
 /** Installed plugins with their contents, and the marketplaces Claude Code knows. */
-export async function readPlugins(run: ClaudeOutputRunner, project = ""): Promise<PluginReport> {
+export async function readPlugins(run: ClaudeOutputRunner): Promise<PluginReport> {
   const listed = parsePluginList(await run(["plugin", "list", "--json"]));
   let marketplaces: MarketplaceInfo[] = [];
   let marketplaceError: string | undefined;
@@ -410,9 +410,8 @@ export async function readPlugins(run: ClaudeOutputRunner, project = ""): Promis
       components: { ...scanned.components, mcpServers: mcp },
     });
   }
-  for (const p of plugins) p.changeScope = pluginActionScope(p, project) ?? undefined;
   plugins.sort((a, b) => a.name.localeCompare(b.name) || a.marketplace.localeCompare(b.marketplace) || a.scope.localeCompare(b.scope));
-  return { hasProject: !!project, plugins, marketplaces, marketplaceError };
+  return { plugins, marketplaces, marketplaceError };
 }
 
 export interface AvailablePlugin {

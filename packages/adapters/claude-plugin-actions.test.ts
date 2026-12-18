@@ -82,9 +82,9 @@ test("run backs up the settings file, logs, and undo runs the opposite command o
   assert.equal((await runPluginAction(ctx, action, run)).ok, true);
   const [entry] = await readPluginLog(ctx);
   assert.equal(entry.ok, true);
-  assert.ok(entry.backup);
-  assert.equal(await readFile(entry.backup!, "utf8"), '{"theme":"dark"}\n');
-  if (process.platform !== "win32") assert.equal((await stat(entry.backup!)).mode & 0o777, 0o600);
+  assert.ok(entry.backups?.length);
+  assert.equal(await readFile(entry.backups![0], "utf8"), '{"theme":"dark"}\n');
+  if (process.platform !== "win32") assert.equal((await stat(entry.backups![0])).mode & 0o777, 0o600);
 
   assert.equal((await undoPluginAction(ctx, entry.at, run)).ok, true);
   assert.deepEqual(calls[1], ["plugin", "uninstall", "fmt@team", "--keep-data", "--scope", "user", "--json"]);
@@ -116,7 +116,7 @@ test("no settings file means no backup; a failed or no-op command can't be undon
   assert.equal((await runPluginAction(ctx, { kind: "enable", id: "fmt@team", scope: "project" }, noop)).ok, true);
   const log = await readPluginLog(ctx);
   assert.equal(log.length, 2);
-  assert.ok(log.every((e) => !e.ok && !e.backup));
+  assert.ok(log.every((e) => !e.ok && !e.backups));
   await assert.rejects(undoPluginAction(ctx, log[0].at, fail));
   await assert.rejects(undoPluginAction(ctx, log[1].at, fail));
   assert.deepEqual(await readdir(join(root, "forge")), ["plugin-log.json"]);
@@ -147,4 +147,61 @@ test("only plugins installed here can be changed, and only new ones installed", 
   assert.throws(() => checkAgainstReport({ kind: "uninstall", id: "lint@team", scope: "local" }, report, ctx.project));
   assert.throws(() => checkAgainstReport({ kind: "disable", id: "sec@team", scope: "user" }, report, ctx.project));
   assert.throws(() => checkAgainstReport({ kind: "uninstall", id: "notes@synced", scope: "user" }, report, ctx.project));
+  const markets = { plugins: [], marketplaces: [{ name: "team", source: "github" }, { name: "org-lib", source: "claudeai" }] };
+  checkAgainstReport({ target: "marketplace", kind: "update", name: "team" }, markets, "");
+  checkAgainstReport({ target: "marketplace", kind: "add", source: "a/b", scope: "user" }, markets, "");
+  assert.throws(() => checkAgainstReport({ target: "marketplace", kind: "remove", name: "org-lib" }, markets, ""));
+  assert.throws(() => checkAgainstReport({ target: "marketplace", kind: "remove", name: "gone" }, markets, ""));
+});
+
+test("marketplace actions: sources safe to pass as one argument, names, arguments", async () => {
+  const { checkMarketplaceAction, marketplaceActionArgs } = await import("./claude-plugin-actions");
+  for (const source of ["acme/tools", "acme/tools#v2", "https://git.example.com/team/plugins.git", "git@github.com:acme/tools.git", "./local-market", "~/m/marketplace.json", "C:\\m\\x"])
+    assert.equal(checkMarketplaceAction({ kind: "add", source, scope: "user" }, false).source, source);
+  for (const source of ["", "--claudeai", "-x", "a b", "a&b", "a|b", "a\"b", "a%PATH%", "a^b", "a<b", "a!b", "a\nb"])
+    assert.throws(() => checkMarketplaceAction({ kind: "add", source, scope: "user" }, true), JSON.stringify(source));
+  assert.throws(() => checkMarketplaceAction({ kind: "add", source: "acme/tools", scope: "project" }, false));
+  assert.throws(() => checkMarketplaceAction({ kind: "remove", name: "bad name" }, true));
+  assert.throws(() => checkMarketplaceAction({ kind: "rename", name: "team" }, true));
+  assert.deepEqual(marketplaceActionArgs(checkMarketplaceAction({ kind: "add", source: "acme/tools", scope: "local" }, true)), ["plugin", "marketplace", "add", "acme/tools", "--scope", "local", "--json"]);
+  assert.deepEqual(marketplaceActionArgs(checkMarketplaceAction({ kind: "remove", name: "team", scope: "user" }, true)), ["plugin", "marketplace", "remove", "team", "--json"]);
+  assert.deepEqual(marketplaceActionArgs({ target: "marketplace", kind: "update", name: "team" }), ["plugin", "marketplace", "update", "team", "--json"]);
+});
+
+test("marketplace add records the new name; undo removes it only while none of its plugins is installed", async () => {
+  const { canUndo } = await import("./claude-plugin-actions");
+  let markets = [{ name: "old", source: "github", repo: "x/old" }];
+  let plugins: { id: string }[] = [];
+  const calls: string[][] = [];
+  const run = async (args: string[]) => {
+    calls.push(args);
+    if (args[1] === "marketplace" && args[2] === "list") return JSON.stringify(markets);
+    if (args[1] === "list") return JSON.stringify(plugins.map((p) => ({ ...p, version: "1", scope: "user", enabled: true, installPath: "/x" })));
+    if (args[2] === "add") markets = [...markets, { name: "acme", source: "github", repo: "acme/tools" }];
+    if (args[2] === "remove") markets = markets.filter((m) => m.name !== args[3]);
+    return ok(args[2]);
+  };
+  await runPluginAction(ctx, { target: "marketplace", kind: "add", source: "acme/tools", scope: "user" }, run);
+  let [entry] = await readPluginLog(ctx);
+  assert.equal(entry.added, "acme");
+  assert.ok(canUndo(entry));
+
+  plugins = [{ id: "fmt@acme" }];
+  await assert.rejects(undoPluginAction(ctx, entry.at, run), /installed/);
+  plugins = [{ id: "fmt@other" }];
+  assert.equal((await undoPluginAction(ctx, entry.at, run)).ok, true);
+  assert.deepEqual(calls.at(-1), ["plugin", "marketplace", "remove", "acme", "--scope", "user", "--json"]);
+  const log = await readPluginLog(ctx);
+  [entry] = log;
+  assert.equal(entry.undoneAt, log[1].at);
+  assert.ok(!canUndo(log[1]));
+
+  // A remove has no undo; an add of a marketplace already there records no name.
+  await runPluginAction(ctx, { target: "marketplace", kind: "remove", name: "old" }, run);
+  markets = [{ name: "acme", source: "github", repo: "acme/tools" }];
+  await runPluginAction(ctx, { target: "marketplace", kind: "add", source: "acme/tools", scope: "user" }, async (args) => (args[2] === "list" ? JSON.stringify(markets) : ok("add")));
+  const after = await readPluginLog(ctx);
+  assert.ok(!canUndo(after[2]));
+  assert.equal(after[3].added, undefined);
+  assert.ok(!canUndo(after[3]));
 });

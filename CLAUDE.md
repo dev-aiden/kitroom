@@ -210,6 +210,7 @@
 - 바꾸기는 `claude plugin install|uninstall|enable|disable <id> --scope … --json`만 쓴다. `enabledPlugins`를 직접 고치지 않는다. `-y`(마켓플레이스 설치 명령 수락)는 넘기지 않고, uninstall은 `--keep-data`, `--prune`은 쓰지 않는다
 - 메인은 id·종류·범위를 검사(`checkPluginAction`)한 뒤 새로 읽은 목록으로 다시 확인(`checkAgainstReport`): 조직 필수·managed·session·마켓플레이스 아닌 것·다른 프로젝트의 설치는 바꾸지 않고, `@synced`는 사용자 범위 켜기/끄기만
 - 실행 전 그 범위의 settings 파일을 `~/.kitroom/backups/plugins/`(0600)에 복사하고 `plugin-log.json`에 남긴다. 되돌리기는 반대 명령 실행(백업을 덮어쓰지 않음 — 그 사이 다른 설정이 바뀌었을 수 있음). "이미 그 상태"는 바뀐 것 없음으로 기록, 되돌리기 대상 아님
+- 마켓플레이스(#7): `claude plugin marketplace add <source> --scope …`·`update <name>`·`remove <name>`(--scope 없이 → 모든 범위). source는 한 인자로 넘기므로 Windows cmd에서 뜻이 없는 글자만 허용(공백·따옴표·& | < > ^ % ! 거부, `-`로 시작 거부). remove는 그 마켓플레이스의 플러그인 제거·옵션/비밀값/데이터 삭제가 따라오므로 되돌리기 없음(확인 창에 플러그인 목록). add의 되돌리기는 새로 생긴 이름을 기록해 두고, 그 마켓플레이스 플러그인이 설치돼 있지 않을 때만 같은 범위에서 remove. claude.ai 호스팅 마켓플레이스는 바꾸지 않음
 - 열린 세션은 `/reload-plugins`나 재시작 뒤 반영(공식 문서)
 
 ### 네트워크
