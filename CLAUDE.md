@@ -225,6 +225,13 @@
 - 프로젝트별(#9)은 그 폴더에서 `claude plugin list --json`을 돌려 켜진 플러그인(user·managed·synced, 또는 projectPath가 그 프로젝트)의 구성 요소를 `플러그인:이름`으로 더한다. 항목별(#8)은 플러그인을 넣지 않는다
 - 같은 이름이 여러 곳에 있으면 모두 보여 줄 뿐, 도구가 어느 쪽을 쓰는지는 판단하지 않는다(확인 안 됨)
 
+### 열린 세션 반영 안내 (#13)
+- 적용이 바꾸는 Claude Code 설정 종류(`write/session-reload.ts`, 경로만 보고 settings.json은 `model`·`effortLevel` 변경만 확인)를 미리보기 `reload`로 주고, 렌더러가 미리보기 아래와 적용 후 막대에 안내한다
+- 반영 방식은 `packages/model/session-reload.ts`의 `CLAUDE_RELOAD` 한 곳. 공식 문서(2026-12) 기준: 에이전트·스킬·설정 파일 자동, CLAUDE.md `/clear`·`/compact`, model·effortLevel `/model`·`/effort`, `.mcp.json` 재시작. 전역 MCP·출력 스타일·단축키는 문서에 없어 `unknown`. 실행 중인 세션에 신호를 보내거나 우회하지 않는다. Codex는 문서 확인 전까지 안내하지 않음
+
+### IDE 확장 (#11·#12) — 아직 만들지 않음
+- VS Code·IntelliJ 확장은 별도 패키지·배포·스토어 등록이 필요해 범위를 정한 뒤 만든다. 만들 때는 앱과 로컬로만 통신(포트 대신 파일·소켓, 외부 요청 없음)하고 쓰기는 앱의 미리보기·백업을 그대로 탄다
+
 ### 네트워크
 - 앱이 스스로 하는 네트워크 요청은 새 버전 확인뿐이다(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
 - 예외: 표준의 git 출처(#28)는 사용자가 버튼을 누를 때만 사용자의 `git`이 그 저장소에 접속한다. 자동 확인·주기적 받아 오기는 하지 않는다

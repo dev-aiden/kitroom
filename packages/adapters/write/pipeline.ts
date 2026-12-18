@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseYaml } from "yaml";
-import { RULESYNC_TARGET, WRITABLE_AGENT_TOOLS, type ToolId } from "@kitroom/model";
+import { RULESYNC_TARGET, WRITABLE_AGENT_TOOLS, type ReloadKind, type ToolId } from "@kitroom/model";
 import { claudePaths } from "../claude/paths";
 import { codexPaths } from "../codex/paths";
 import { isSensitive } from "../shared/read-utils";
@@ -45,6 +45,7 @@ import { newAllowRules, parseKitroomRules, readCodexRules, renderCodexRules } fr
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
 import { buildKeybindings, keybindingsFile, readStoredKeybindings } from "./claude-keybindings";
 import { maskClaudeDef, maskerFor } from "./display";
+import { sessionReloadKinds } from "./session-reload";
 import { agentLoss, mcpLoss, ruleLoss, skillLoss, type LossyItem } from "./lossy";
 import { editedOutside, managedPartsHash, sharedFiles } from "./managed-parts";
 import { mcpHasLiteralSecret, newTokens, unignoredEnvFiles, type TokenKind } from "./secret-lint";
@@ -206,6 +207,8 @@ export interface ChangeSet {
   warnings: Warning[];
   /** Set when commands are planned but the Claude Code CLI cannot be used. */
   blocked?: ClaudeUnavailable;
+  /** Kinds of Claude Code configuration this changes, to say how open sessions pick them up (#13). */
+  reload?: ReloadKind[];
 }
 
 export interface ManifestEntry {
@@ -810,6 +813,7 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       commands,
       warnings,
       blocked: pendingCommands && !runners.claude ? (runners.claudeUnavailable ?? "not-found") : undefined,
+      reload: sessionReloadKinds(ctx, changes, commands),
     };
   } finally {
     await rm(stagingRoot, { recursive: true, force: true });
