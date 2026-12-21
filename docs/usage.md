@@ -152,6 +152,15 @@ Agents, Skills, Rules and MCP all work the same way.
 
 > Secrets (tokens, passwords, …) are always shown as `••••` on screen and in the preview.
 
+### Sessions that are already open
+
+If a Claude Code or Codex tab is open in Kitroom's terminal when you apply, the "Applied" message says what that session picks up:
+
+- Claude Code applies settings, permissions, hooks, agents and keybindings right away. Edited skills apply right away; a new skill needs `/reload-skills`. Output styles need a restart.
+- For rules (`CLAUDE.md`), MCP servers and everything in Codex, the docs do not say. Kitroom shows "not known" — start a new session to be sure.
+
+Kitroom cannot reach sessions opened in another terminal and does not send them anything; the same rules apply to them.
+
 ### Files changed outside Kitroom
 
 If you (or a tool itself) edit a file Kitroom wrote, a yellow bar appears on the editing screens: "N files Kitroom wrote were changed outside Kitroom". Applying would put Kitroom's version back, so decide first:
@@ -261,6 +270,16 @@ The Agents, Skills and MCP lists then mark items from the standard: **Standard**
   - `claude.ai` — skills synced from claude.ai (never touched by the app).
 - Type in the filter box to search by name or description.
 - **Compare tools** (right end of the tool tabs) shows, for each feature (rules, agents, skills, commands, MCP, hooks, permissions, output styles, keybindings), whether each shown tool supports it (`Supported` / `Partly` / `Not checked`) and what Kitroom does with it (writes it, moves it into skills, or only shows it here), with a note where tools differ. `Not checked` means Kitroom has not looked, not that the tool lacks it.
+- **Plugins** (shown when Claude Code is detected) lists the Claude Code plugins installed on this computer and the marketplaces they come from. Pick a plugin to see whether it is on or off and which settings file says so (your user settings, the project settings or the project's local settings, when a project is chosen), where it is installed (for you, or for a project), and what it brings by name: skills, commands and agents (called as `plugin:name`), MCP servers, hook events and output styles. Kitroom reads `~/.claude/plugins/installed_plugins.json`, `known_marketplaces.json` and each plugin's own folder, and never opens an install folder outside `~/.claude/plugins` (or `$CLAUDE_CODE_PLUGIN_CACHE_DIR`).
+  - **Changing plugins** runs Claude Code's own `claude plugin` command; Kitroom never edits plugin files itself. Pick **Apply to** first: *Me, every project* (user settings), *This project, team* (the project's shared `.claude/settings.json`) or *This project, only me* (`.claude/settings.local.json`). Then use **Turn on** / **Turn off**, **Update** and **Remove** on a plugin, **Install** in a marketplace's list (click its name to open it), or add, update and remove marketplaces (a marketplace is `owner/repo`, a git or https URL, or a folder).
+  - Every change first shows the exact command, the folder it runs in, the files it may change and what undo will run. Those files are backed up to `~/.kitroom/backups/plugins/` before it runs.
+  - **Plugin changes** lists them; **Undo** runs the opposite command (install ↔ remove, on ↔ off, add ↔ remove a marketplace). Updates cannot be undone. Removing keeps the plugin's data folder, so installing it again gets the same data back.
+  - Kitroom never confirms anything for you: a plugin whose marketplace runs a command to install it is refused here — install that one with `/plugin` in Claude Code, where you can read the command. Open Claude Code sessions pick changes up after `/reload-plugins` or a restart.
+- **Where it applies** shows, for skills, agents and MCP servers, where each one comes from: a **Global** column (every project) and a column per project — the project chosen now and every project whose settings Kitroom manages. A project column shows only what that project adds (its own files, `only me` for Claude Code local MCP servers, plugins installed or turned on just there) or turns off (`plugin off`); `from global` means the project uses the global one. Pick **Used in <project>** to keep only what that project really uses, or click a project name. Plugin skills and agents are listed as `plugin:name`.
+  - **Turn a global skill or MCP server off in one project:** pick **Used in <project>** for the project chosen now. A **Turn off here** column appears with a button per tool. It saves in Kitroom first; with the scope set to **This project**, `Preview & apply` writes it into the project's shared files:
+    - Claude Code: deny rules in `.claude/settings.json` (`Skill(name)` and `Skill(name *)` for a skill, `mcp__server` for an MCP server). They also show in **Claude settings → Permissions**.
+    - Codex: `[mcp_servers.<name>]` with `enabled = false` in `.codex/config.toml`. Codex reads a project's config only once you trust the project. Codex has no per-project switch for skills.
+    - `off` in a project column means the project turns it off, including Claude Code's own `/mcp` and `/skills` switches (kept on your machine; Kitroom only reads them). `*` on a button = saved but not applied yet.
 
 ### 6-2. Start from a template
 
@@ -271,7 +290,7 @@ The Agents, Skills and MCP lists then mark items from the standard: **Standard**
 | Agents | Code reviewer, Test writer, Debugger, Security reviewer, Refactorer, Docs writer, Codebase explorer |
 | Skills | Commit message, Pull request description, Changelog entry, Explain code |
 | Rules (`Add section`) | Reply in Korean, Small focused commits, Verify before saying done, Ask before risky commands |
-| MCP | Playwright (browser), Context7 (library docs), Memory |
+| MCP | Playwright (browser), Chrome DevTools (browser, console and network), Context7 (library docs), Memory |
 
 - A template **only fills in the form**. You still save and apply yourself.
 - Instructions are in English (models follow them most reliably). Edit them freely.
@@ -523,8 +542,12 @@ Shortcuts (⌘ on macOS, Ctrl on Windows/Linux):
 | ⌘/Ctrl + 0 | Default text size |
 | Ctrl + Shift + C / V | (Windows/Linux) Copy / paste. Plain Ctrl+C interrupts the program. |
 
-- Click `https://…` links in the output to open them in your browser.
+- Click `https://…` links in the output to open them in your browser. Links to this computer (`http://localhost:3000` and the like) open in the preview instead.
 - When a program exits, a `Run again` button appears.
+
+**Preview** (next to `New tab`) opens a pane beside the terminal for a server running on this computer — the one `npm run dev` or a CLI session started. Type a port (`3000`) or an address (`localhost:5173/docs`), or click a localhost link in the terminal. Back, forward, reload, `↗` (open in your browser) and `</>` (developer tools) are in the address bar.
+- Only this computer's own addresses load here: `localhost`, `*.localhost`, `127.x.x.x`, `[::1]` (`0.0.0.0` becomes `localhost`). Links to other sites open in your browser.
+- The page runs in its own sandbox with a separate in-memory session: no access to the app, your files or sign-ins from anywhere else, every permission request (camera, location, notifications…) is refused, and downloads are blocked.
 
 ### 6-10. Settings
 

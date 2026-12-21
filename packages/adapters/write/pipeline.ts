@@ -38,7 +38,7 @@ import { readManagedMcp, readManagedRule, toRulesyncEntry } from "./config-store
 import { codexRulesyncEntry } from "./mcp-env";
 import { changedHookCommands, readStoredHooks } from "./claude-hooks";
 import { literalEnvNames, readStoredGeneral, statusLineFrom } from "./claude-general";
-import { readCodexGeneral, setCodexModel } from "./codex-general";
+import { applyCodexGeneral, offServersIn, readCodexGeneral } from "./codex-general";
 import { buildCodexHooksFile, readStoredCodexHooks } from "./codex-hooks";
 import { newAllowRules, parseKitroomRules, readCodexRules, renderCodexRules } from "./codex-rules";
 import { outputStylesDir, readStoredOutputStyles } from "./claude-output-styles";
@@ -537,11 +537,11 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       assertWritable(ctx, path);
       const existing = changes.find((c) => c.path === path);
       if (existing) {
-        existing.after = setCodexModel(existing.after, codexGeneral.model);
+        existing.after = applyCodexGeneral(ctx, existing.after, codexGeneral);
         existing.action = existing.before === null ? "create" : existing.before === existing.after ? "unchanged" : "modify";
       } else {
         const before = await readOrNull(path);
-        const after = setCodexModel(before, codexGeneral.model);
+        const after = applyCodexGeneral(ctx, before, codexGeneral);
         if (before !== null || after !== "") {
           produced.add(path);
           changes.push({
@@ -711,7 +711,10 @@ export async function preview(ctx: PathContext, runners: PipelineRunners): Promi
       const text = await readOrNull(codex.config);
       let real: string[] = [];
       try {
-        real = Object.keys(((text ? parse(text) : {}) as { mcp_servers?: object }).mcp_servers ?? {});
+        const config = (text ? parse(text) : {}) as Record<string, unknown>;
+        // "off" tables (a project turning a global server off) are not servers.
+        const off = new Set(offServersIn(config));
+        real = Object.keys((config.mcp_servers as object | undefined) ?? {}).filter((n) => !off.has(n));
       } catch {
         // unparsable config: the diff shows it
       }

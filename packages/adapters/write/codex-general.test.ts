@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import type { PathContext } from "../types";
-import { codexGeneralPath, importCodexGeneral, readCodexGeneral, saveCodexGeneral, setCodexModel, unmanageCodexGeneral } from "./codex-general";
+import { codexGeneralPath, importCodexGeneral, readCodexGeneral, saveCodexGeneral, setCodexMcpOff, setCodexModel, unmanageCodexGeneral } from "./codex-general";
 import { saveMcpServer } from "./config-store";
 import { detectDrift } from "./drift";
 import { nodeWorkerRunner } from "./node-runner";
@@ -138,4 +138,43 @@ test("clearing the model removes the key; stopping management leaves the file al
   const p = (await preview(ctx, runners)).changes.find((c) => c.path === join(project, ".codex/config.toml"))!;
   assert.equal(p.action, "create");
   assert.equal(p.after, 'model = "gpt-5"\n');
+});
+
+test("setCodexMcpOff adds and removes only the enabled = false tables", () => {
+  const text = '# project\n[mcp_servers.local]\ncommand = "x"\n';
+  const off = setCodexMcpOff(text, ["github", "my.docs"]);
+  assert.equal(off, '# project\n[mcp_servers.local]\ncommand = "x"\n\n[mcp_servers.github]\nenabled = false\n\n[mcp_servers."my.docs"]\nenabled = false\n');
+  assert.equal(setCodexMcpOff(off, ["github", "my.docs"]), off, "already right: text untouched");
+  assert.equal(setCodexMcpOff(off, []), text, "back to the original");
+  // A server the project defines is never turned into an off table, nor removed.
+  assert.equal(setCodexMcpOff(text, ["local"]), text);
+  // A table with more than enabled = false is the user's: kept.
+  const mine = '[mcp_servers.github]\nenabled = false\nstartup_timeout_sec = 5\n';
+  assert.equal(setCodexMcpOff(mine, []), mine);
+  assert.equal(setCodexMcpOff(null, []), "");
+  assert.equal(setCodexMcpOff(null, ["a"]), "[mcp_servers.a]\nenabled = false\n");
+});
+
+test("project: turning a global server off writes .codex/config.toml; saving the model keeps the list; undo restores", async () => {
+  const project = join(root, "proj");
+  await mkdir(project, { recursive: true });
+  const pctx = { ...ctx, project };
+  const file = join(project, ".codex/config.toml");
+  await put(file, 'model = "o3"\n');
+  await importCodexGeneral(pctx);
+  await saveCodexGeneral(pctx, { model: "o3", mcpOff: ["github"] });
+  await saveCodexGeneral(pctx, { model: "o4" });
+  assert.deepEqual(await readCodexGeneral(pctx), { model: "o4", mcpOff: ["github"] });
+  const set = await preview(pctx, runners);
+  const m = await apply(pctx, set, runners);
+  assert.equal(await readFile(file, "utf8"), 'model = "o4"\n\n[mcp_servers.github]\nenabled = false\n');
+  assert.deepEqual((await preview(pctx, runners)).changes.filter((c) => c.action !== "unchanged"), []);
+  assert.deepEqual(await detectDrift(pctx), []);
+  await undo(pctx, m.id, runners);
+  assert.equal(await readFile(file, "utf8"), 'model = "o3"\n');
+  // Importing again picks up an off table that is already there.
+  await unmanageCodexGeneral(pctx);
+  await put(file, '[mcp_servers.docs]\nenabled = false\n');
+  assert.deepEqual(await importCodexGeneral(pctx), { mcpOff: ["docs"] });
+  await assert.rejects(saveCodexGeneral(ctx, { mcpOff: ["x"] }), /one project/);
 });

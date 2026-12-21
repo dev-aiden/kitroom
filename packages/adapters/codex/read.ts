@@ -26,6 +26,9 @@ function serversFromToml(config: Record<string, unknown> | undefined, src: Sourc
   return Object.entries(table as Record<string, unknown>).flatMap(([name, value]): McpServer[] => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return [];
     const e = value as Record<string, unknown>;
+    // `enabled = false` alone turns a server from another layer off (a project
+    // turning a global server off, #10); it defines no server.
+    if (Object.keys(e).length === 1 && e.enabled === false) return [];
     const url = str(e.url);
     return [
       {

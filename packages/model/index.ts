@@ -363,6 +363,12 @@ export const isModelEnv = (name: string) => CLAUDE_MODEL_ENV.includes(name);
 export interface ManagedCodexSettings {
   /** Codex's default model (`model`). */
   model?: string;
+  /**
+   * Project scope only (#10): servers from the global config.toml that this project
+   * turns off, written as `[mcp_servers.<name>] enabled = false` in .codex/config.toml.
+   * Codex reads it only in trusted projects.
+   */
+  mcpOff?: string[];
 }
 
 /** Codex exec policy decisions (prefix_rule `decision`), least restrictive first. */
@@ -468,3 +474,155 @@ export function maskManagedMcp(server: ManagedMcpServer): ManagedMcpServer {
 export * from "./keybindings";
 export * from "./permission-check";
 export * from "./model-hint";
+export * from "./reload";
+
+// ---------------------------------------------------------------------------
+// Claude Code plugins (read-only view, #5)
+
+export type ClaudePluginScope = "user" | "project" | "local" | "managed" | (string & {});
+
+export interface ClaudePluginInstall {
+  scope: ClaudePluginScope;
+  version?: string;
+  /** For project and local installs: the project the install belongs to. */
+  projectPath?: string;
+  installPath: string;
+}
+
+/** What a plugin brings, by name only (no file contents, no MCP values). */
+export interface ClaudePluginComponents {
+  skills: string[];
+  commands: string[];
+  agents: string[];
+  /** Hook event names. */
+  hooks: string[];
+  mcpServers: string[];
+  outputStyles: string[];
+}
+
+export interface ClaudePlugin {
+  /** `name@marketplace`, as Claude Code records it. */
+  id: string;
+  name: string;
+  marketplace: string;
+  description?: string;
+  version?: string;
+  installs: ClaudePluginInstall[];
+  /**
+   * The enabledPlugins value that applies here (the highest settings file that
+   * names the plugin), with the scope it came from. null = no settings file names it.
+   */
+  enabled: { value: boolean; from: "user" | "project" | "local" } | null;
+  components: ClaudePluginComponents | null;
+  /** Why components could not be read (e.g. the install folder is gone). */
+  problem?: "missing" | "outside";
+}
+
+export interface ClaudeMarketplace {
+  name: string;
+  /** A short source label: `owner/repo`, a git URL, a URL or a local path. */
+  source: string;
+  lastUpdated?: string;
+  autoUpdate?: boolean;
+  /** Installed plugins from this marketplace. */
+  installed: number;
+  /** Plugins its catalog (`.claude-plugin/marketplace.json`) lists: names and descriptions only. */
+  available: { name: string; description?: string }[];
+}
+
+/** Settings scope a plugin command acts on: user = everywhere, project = shared .claude/settings.json, local = settings.local.json. */
+export type PluginScope = "user" | "project" | "local";
+export const PLUGIN_SCOPES: readonly PluginScope[] = ["user", "project", "local"];
+
+/** One change made with the official `claude plugin` CLI (#6, #7). */
+export type PluginOp =
+  | { kind: "install" | "uninstall" | "enable" | "disable" | "update"; plugin: string; scope: PluginScope }
+  | { kind: "marketplaceAdd"; source: string; scope: PluginScope }
+  | { kind: "marketplaceRemove" | "marketplaceUpdate"; name: string };
+
+/** What a plugin command will do, shown before it runs. */
+export interface PluginOpPlan {
+  id: string;
+  op: PluginOp;
+  /** The command as it will run, for display (`claude plugin …`). */
+  command: string;
+  /** Folder it runs in: the project for project / local scope. */
+  cwd: string;
+  /** Files the command may change; Kitroom backs them up first. */
+  files: string[];
+  /** How undo works: the opposite command, or none. */
+  reverse: PluginOp | null;
+  /** Things to know: `restart`, `team` (shared project file), `no-undo-update`, `keep-data`, `readd-user`. */
+  notes: string[];
+}
+
+export interface PluginOpRecord {
+  id: string;
+  at: string;
+  op: PluginOp;
+  command: string;
+  reverse: PluginOp | null;
+  /** The project for project / local scope. */
+  project?: string;
+  undoneAt?: string;
+}
+
+export interface ClaudePluginReport {
+  root: string;
+  /** The project chosen now (its settings count for on / off), if any. */
+  project?: string;
+  plugins: ClaudePlugin[];
+  marketplaces: ClaudeMarketplace[];
+}
+
+// ---------------------------------------------------------------------------
+// Where skills, agents and MCP servers apply (#8 item → projects, #9 project → items)
+
+export type ScopeItemKind = "skill" | "agent" | "mcp";
+
+/**
+ * One place an item comes from. `global`, `project`, `local`: the tool's own
+ * files at that scope. `plugin`: a Claude Code plugin that is on there.
+ * `pluginOff`: a plugin that is on globally but turned off in this project.
+ */
+export interface ScopePlace {
+  tool: ToolId;
+  /** `off`: the project turns this tool's global item off (#10). */
+  via: "global" | "project" | "local" | "plugin" | "pluginOff" | "off";
+  /** Plugin id (`name@marketplace`) for plugin places. */
+  plugin?: string;
+}
+
+export interface ScopeRow {
+  kind: ScopeItemKind;
+  /** As the tool calls it: `plugin:skill` for plugin skills and agents. */
+  name: string;
+  /** Places that apply everywhere (global files, plugins on for the user). */
+  global: ScopePlace[];
+  /** Places added (or plugins turned off) by one project, keyed by project path. Missing = nothing project-specific. */
+  projects: Record<string, ScopePlace[]>;
+}
+
+export interface ScopeMap {
+  /** Projects Kitroom manages settings for, plus the one chosen now, that still exist, in path order. */
+  projects: string[];
+  /** Projects Kitroom managed whose folder is gone. */
+  missing: number;
+  rows: ScopeRow[];
+  /** The project chosen in Kitroom now, if any: the one whose items can be turned off. */
+  current: string | null;
+}
+
+/** What the chosen project turns off in the files Kitroom writes (#10): Kitroom's copy, or the file while unmanaged. */
+export interface ProjectOff {
+  claude: { skills: string[]; mcp: string[] };
+  codex: { mcp: string[] };
+}
+
+export interface ProjectOffChange {
+  tool: ToolId;
+  kind: "skill" | "mcp";
+  name: string;
+  off: boolean;
+}
+export * from "./plugin-command";

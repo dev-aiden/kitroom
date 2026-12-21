@@ -2,10 +2,12 @@
 // rules, MCP). One "Preview & apply" applies everything Kitroom manages.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApplySummary, ChangeSet, DriftEntry } from "../../shared/api";
+import type { ReloadAdvice, ReloadHow } from "@kitroom/model";
+import { TOOL_LABEL } from "./components/Form";
 import { PreviewDialog } from "./components/PreviewDialog";
 import { TimelineDialog } from "./components/TimelineDialog";
 import { errorText } from "./format";
-import { useLang, useT } from "./i18n";
+import { useLang, useT, type T } from "./i18n";
 
 /** Fired after Kitroom's own copy changed outside a view (e.g. "keep this version"): views reload. */
 export const SOURCE_CHANGED = "kitroom:source-changed";
@@ -95,7 +97,7 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
       await refreshDrift().catch(() => setDrift([]));
       changed.current?.();
       const n = result.manifest.fileCount + result.manifest.commandCount;
-      setNotice({ text: t("agents.applied", { n }), undoId: result.manifest.id });
+      setNotice({ text: t("agents.applied", { n }) + reloadText(result.reload ?? [], t), undoId: result.manifest.id });
     } catch (e) {
       setPreviewError(errorText(e));
     } finally {
@@ -231,4 +233,20 @@ export function useApplyFlow(shortPath: (path: string) => string, onChanged?: ()
   );
 
   return { busy, setError, setNotice, previewButton, banners, historyList, dialog };
+}
+
+const HOW_ORDER: ReloadHow[] = ["live", "reloadSkills", "restart", "unknown"];
+
+/** One sentence per tool with an open tab in Kitroom: what it picks up by itself and what needs a step (#13). */
+function reloadText(advice: ReloadAdvice[], t: T): string {
+  const tools = [...new Set(advice.map((a) => a.tool))];
+  return tools
+    .map((tool) => {
+      const mine = advice.filter((a) => a.tool === tool);
+      const parts = HOW_ORDER.filter((h) => mine.some((a) => a.how === h)).map((h) =>
+        t(`reload.how.${h}` as const, { kinds: mine.filter((a) => a.how === h).map((a) => t(`reload.kind.${a.kind}` as const)).join(", ") }),
+      );
+      return " " + t("reload.tool", { tool: TOOL_LABEL[tool], parts: parts.join(" · ") });
+    })
+    .join("");
 }

@@ -1,6 +1,6 @@
 // Types shared by main, preload and renderer. Keep this file free of runtime imports.
 import type { StandardPushPlan, UsageReport, StandardInfo, StandardOrigin, StandardReport, BundleCandidate, BundleChoices, BundleImportPlan, BundleItemRef, ChangeSet, CommandTool, DriftEntry, ApplyDetail, ConflictKind, ImportConflict, ItemImportResult, ProfileSummary, RestoreResult, ParityGroup, ParityKind, LegacyCommand, LossyItem, McpImportResult, McpProblem, MoveCommandResult, MoveSecretsResult, PermissionsImportResult, RuleImportResult, UndoResult } from "@kitroom/adapters";
-import type { CodexExecRule, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
+import type { ClaudePluginReport, CodexExecRule, PluginOp, PluginOpPlan, PluginOpRecord, ProjectOff, ProjectOffChange, ReloadAdvice, ScopeMap, ManagedAgent, ManagedClaudeSettings, ManagedCodexSettings, ManagedHooks, ManagedKeybindings, ManagedOutputStyle, ManagedMcpServer, ManagedPermissions, ManagedRule, ManagedSkill, ToolConfig, ToolId } from "@kitroom/model";
 
 export type { StandardPushPlan, UsageReport, ToolUsage, UsageEntry, StandardInfo, StandardOrigin, StandardReport, StandardReportItem, StandardSource, StandardStatus, ProfileSummary, ApplyDetail, ApplyDetailFile, RestoreResult, ConflictKind, ImportConflict, ParityGroup, ParityItem, ParityKind, BundleCandidate, BundleChoice, BundleChoices, BundleImportItem, BundleImportPlan, BundleItemKind, BundleItemRef, Change, ChangeSet, DriftEntry, DriftTarget, LossyField, LossyItem, McpProblem, McpProblemKind, MoveSecretsResult, MovedSecret, CommandBlockReason, CommandChange, CommandTool, ClaudeMcpDef, ImportSkipReason, LegacyCommand, MoveCommandResult, PermissionSkipReason, PermissionsImportResult, ItemImportResult, McpImportResult, RuleImportResult, UndoResult, Warning } from "@kitroom/adapters";
 
@@ -14,7 +14,7 @@ export interface ApplySummary {
 }
 
 export type ApplyResult =
-  | { ok: true; manifest: ApplySummary }
+  | { ok: true; manifest: ApplySummary; /** What open CLI sessions in Kitroom's terminal need to pick the change up (#13). */ reload: ReloadAdvice[] }
   | { ok: false; error: string; conflicts?: string[]; expired?: boolean };
 
 export interface AppInfo {
@@ -135,6 +135,21 @@ export interface KitroomApi {
   unmanageMcp(): Promise<void>;
   /** Managed servers that cannot start (command not on PATH, missing file, bad URL). Runs nothing. */
   checkMcp(): Promise<McpProblem[]>;
+  /** Installed Claude Code plugins and known marketplaces, read-only (names only). */
+  getClaudePlugins(): Promise<ClaudePluginReport>;
+  /** Plans one `claude plugin …` command (#6, #7). Nothing runs until runPluginOp(plan.id). */
+  planPluginOp(op: PluginOp): Promise<PluginOpPlan>;
+  /** Plans the undo of a recorded plugin change (its opposite command). */
+  planPluginUndo(recordId: string): Promise<PluginOpPlan>;
+  /** Runs a plan made in the main process (backs up the files first). */
+  runPluginOp(planId: string): Promise<PluginOpRecord>;
+  getPluginHistory(): Promise<PluginOpRecord[]>;
+  /** Where skills, agents and MCP servers apply: globally and in each project Kitroom has opened (names only). */
+  getScopeMap(tools: ToolId[]): Promise<ScopeMap>;
+  /** What Kitroom's copy for the chosen project turns off (#10). */
+  getProjectOff(): Promise<ProjectOff>;
+  /** Turns a global skill or MCP server off (or back on) in the chosen project, in Kitroom's copy only. */
+  setProjectOff(change: ProjectOffChange): Promise<ProjectOff>;
   /** Moves a server's env / header values to ~/.kitroom/secrets.env, leaving ${VAR} references (#40). */
   moveMcpSecrets(name: string): Promise<MoveSecretsResult>;
   /** Managed items Codex gets only in part (no secret values). */
@@ -287,6 +302,13 @@ export interface KitroomApi {
   onTermExit(callback: (id: number, exitCode: number) => void): () => void;
   /** Opens an http(s) link from terminal output in the default browser. */
   openExternal(url: string): void;
+  /** Preview pane (#15): loads a local address (localhost, 127.x, ::1) next to the terminal. */
+  previewOpen(input: string): Promise<PreviewState>;
+  /** Where the pane goes, in CSS pixels of the window; null hides it. */
+  previewBounds(bounds: PreviewBounds | null): void;
+  previewAction(action: "back" | "forward" | "reload" | "stop" | "external" | "devtools"): void;
+  previewGetState(): Promise<PreviewState>;
+  onPreviewState(callback: (state: PreviewState) => void): () => void;
   clipboardRead(): Promise<string>;
   clipboardWrite(text: string): void;
 
@@ -320,6 +342,14 @@ export const IPC = {
   importMcp: "forge:import-mcp",
   unmanageMcp: "forge:unmanage-mcp",
   checkMcp: "forge:check-mcp",
+  getClaudePlugins: "forge:get-claude-plugins",
+  planPluginOp: "forge:plan-plugin-op",
+  planPluginUndo: "forge:plan-plugin-undo",
+  runPluginOp: "forge:run-plugin-op",
+  getPluginHistory: "forge:get-plugin-history",
+  getScopeMap: "forge:get-scope-map",
+  getProjectOff: "forge:get-project-off",
+  setProjectOff: "forge:set-project-off",
   moveMcpSecrets: "forge:move-mcp-secrets",
   codexLoss: "forge:codex-loss",
   importConflicts: "forge:import-conflicts",
@@ -400,6 +430,28 @@ export const IPC = {
   termData: "term:data",
   termExit: "term:exit",
   openExternal: "shell:open-external",
+  previewOpen: "preview:open",
+  previewBounds: "preview:bounds",
+  previewAction: "preview:action",
+  previewGetState: "preview:get-state",
+  previewState: "preview:state",
   clipboardRead: "clipboard:read",
   clipboardWrite: "clipboard:write",
 } as const;
+
+export interface PreviewBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PreviewState {
+  url: string;
+  title: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  loading: boolean;
+  /** Why the last load failed (or the non-local address a redirect tried to reach). */
+  error?: string;
+}

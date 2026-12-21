@@ -11,6 +11,7 @@ import { checkForUpdate } from "./update";
 import { readSettings, writeSettings } from "./settings";
 import { cliEnv } from "./shell-env";
 import { killAllSessions, registerTerminalIpc, smokeCheckPty } from "./terminal";
+import { registerPreviewIpc } from "./preview";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -172,6 +173,7 @@ ipcMain.handle(IPC.pickProject, async (event) => {
 
 registerForgeIpc(trusted, () => watchedProject ?? null);
 registerTerminalIpc(trusted, () => watchedProject ?? null);
+registerPreviewIpc(trusted);
 
 const settingsCtx = () => ({ home: homedir(), project: "", env: process.env });
 ipcMain.handle(IPC.getSettings, (event) => {

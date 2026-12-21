@@ -27,6 +27,7 @@ async function loadPty(): Promise<NodePty> {
 interface Session {
   pty: IPty;
   owner: WebContents;
+  target: LaunchTarget;
 }
 
 const sessions = new Map<number, Session>();
@@ -78,7 +79,7 @@ export async function spawnSession(
     env,
   });
   const id = nextId++;
-  sessions.set(id, { pty: p, owner });
+  sessions.set(id, { pty: p, owner, target });
 
   p.onData((data) => {
     if (!owner.isDestroyed()) owner.send(IPC.termData, id, data);
@@ -94,6 +95,11 @@ export async function spawnSession(
 function owned(event: IpcMainInvokeEvent | Electron.IpcMainEvent, id: unknown): Session | null {
   const s = typeof id === "number" ? sessions.get(id) : undefined;
   return s && s.owner === event.sender ? s : null;
+}
+
+/** Tools with a session open in Kitroom's terminal (for the reload advice, #13). */
+export function runningTools(): ToolId[] {
+  return [...new Set([...sessions.values()].map((s) => s.target).filter((t): t is ToolId => t !== "shell"))];
 }
 
 export function killAllSessions(): void {

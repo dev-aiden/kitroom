@@ -1,7 +1,7 @@
 // Sandboxed preload: the only bridge between the renderer and the main process.
 // Expose narrow, purpose-built functions only — never ipcRenderer itself.
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC, type KitroomApi } from "../shared/api";
+import { IPC, type KitroomApi, type PreviewState } from "../shared/api";
 
 /** Adds a main → renderer listener and returns a function that removes it. */
 function subscribe<A extends unknown[]>(channel: string, fn: (...args: A) => void): () => void {
@@ -43,6 +43,14 @@ const api: KitroomApi = {
   importMcp: () => ipcRenderer.invoke(IPC.importMcp),
   unmanageMcp: () => ipcRenderer.invoke(IPC.unmanageMcp),
   checkMcp: () => ipcRenderer.invoke(IPC.checkMcp),
+  getClaudePlugins: () => ipcRenderer.invoke(IPC.getClaudePlugins),
+  planPluginOp: (op) => ipcRenderer.invoke(IPC.planPluginOp, op),
+  planPluginUndo: (recordId) => ipcRenderer.invoke(IPC.planPluginUndo, recordId),
+  runPluginOp: (planId) => ipcRenderer.invoke(IPC.runPluginOp, planId),
+  getPluginHistory: () => ipcRenderer.invoke(IPC.getPluginHistory),
+  getScopeMap: (tools) => ipcRenderer.invoke(IPC.getScopeMap, tools),
+  getProjectOff: () => ipcRenderer.invoke(IPC.getProjectOff),
+  setProjectOff: (change) => ipcRenderer.invoke(IPC.setProjectOff, change),
   moveMcpSecrets: (name: string) => ipcRenderer.invoke(IPC.moveMcpSecrets, name),
   codexLoss: () => ipcRenderer.invoke(IPC.codexLoss),
   importConflicts: () => ipcRenderer.invoke(IPC.importConflicts),
@@ -123,6 +131,11 @@ const api: KitroomApi = {
   onTermData: (callback) => subscribe(IPC.termData, (id: number, data: string) => callback(id, data)),
   onTermExit: (callback) => subscribe(IPC.termExit, (id: number, code: number) => callback(id, code)),
   openExternal: (url) => ipcRenderer.send(IPC.openExternal, url),
+  previewOpen: (input) => ipcRenderer.invoke(IPC.previewOpen, input),
+  previewBounds: (bounds) => ipcRenderer.send(IPC.previewBounds, bounds),
+  previewAction: (action) => ipcRenderer.send(IPC.previewAction, action),
+  previewGetState: () => ipcRenderer.invoke(IPC.previewGetState),
+  onPreviewState: (callback) => subscribe(IPC.previewState, (state: PreviewState) => callback(state)),
   clipboardRead: () => ipcRenderer.invoke(IPC.clipboardRead),
   clipboardWrite: (text) => ipcRenderer.send(IPC.clipboardWrite, text),
   notifyReady: (error) => ipcRenderer.send(IPC.rendererReady, typeof error === "string" ? error : undefined),

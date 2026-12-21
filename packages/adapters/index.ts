@@ -8,6 +8,9 @@ import type { PathContext } from "./types";
 
 export { readAntigravity } from "./antigravity/read";
 export { readClaude } from "./claude/read";
+export { readClaudePlugins } from "./claude/plugins";
+export { buildScopeMap, knownProjects } from "./scope-map";
+export { reloadKindOf } from "./write/reload-kinds";
 export { readCodex } from "./codex/read";
 export { readCopilot } from "./copilot/read";
 export { scan, TOOLS, type ScanResult, type ScanEntry, type ToolSummary } from "./scan";
@@ -143,3 +146,5 @@ export { codexLoss, type LossyField, type LossyItem } from "./write/lossy";
 export { adoptDrift, detectDrift, type DriftEntry, type DriftTarget } from "./write/drift";
 export { importKeybindings, readManagedKeybindings, saveManagedKeybindings, unmanageKeybindings } from "./write/claude-keybindings";
 export { claudeProjectFolder, mcpServerOf, readUsage, type ToolUsage, type UsageEntry, type UsageReport } from "./usage";
+export { readProjectOff, setProjectOff } from "./write/project-off";
+export { markPluginUndone, planPluginOp, planPluginUndo, readPluginHistory, runPluginOp, type PluginCliRunner } from "./claude/plugin-ops";

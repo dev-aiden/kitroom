@@ -1,8 +1,12 @@
 // General Codex config.toml values managed by Kitroom:
 //
-//   ~/.kitroom/source/codex-settings.json   { model }
+//   ~/.kitroom/source/codex-settings.json   { model, mcpOff }
 //
-// Only the top-level `model` key is managed. config.toml is shared with the
+// The top-level `model` key is managed, and in a project the servers it turns
+// off (#10): `[mcp_servers.<name>]` tables holding only `enabled = false`, which
+// Codex merges over the global server of that name (checked with Codex 0.177:
+// `codex mcp list` shows it disabled in the project, and only once the project
+// is trusted). config.toml is shared with the
 // user and with Kitroom's MCP output, so the key is changed as text: the one
 // `model = ...` line is replaced, added or removed, and every other line
 // (other keys, tables, comments, formatting) stays as it is. The result is
@@ -37,16 +41,48 @@ async function readText(path: string): Promise<string | null> {
   }
 }
 
+/** `[mcp_servers.<name>]` tables that hold nothing but `enabled = false`. */
+export function offServersIn(config: Json): string[] {
+  const servers = isObject(config.mcp_servers) ? config.mcp_servers : {};
+  return Object.entries(servers)
+    .filter(([, v]) => isObject(v) && Object.keys(v).length === 1 && v.enabled === false)
+    .map(([k]) => k)
+    .sort();
+}
+
 /** The managed values found in a parsed config.toml. Other shapes are left out (and kept). */
-export function codexGeneralFrom(config: Json): ManagedCodexSettings {
-  return typeof config.model === "string" ? { model: config.model } : {};
+export function codexGeneralFrom(config: Json, project = false): ManagedCodexSettings {
+  const out: ManagedCodexSettings = typeof config.model === "string" ? { model: config.model } : {};
+  if (project) {
+    const off = offServersIn(config);
+    if (off.length) out.mcpOff = off;
+  }
+  return out;
 }
 
 export async function readCodexGeneral(ctx: PathContext): Promise<ManagedCodexSettings | null> {
   const text = await readText(codexGeneralPath(ctx));
   if (text === null) return null;
   const data = JSON.parse(text) as unknown;
-  return isObject(data) ? codexGeneralFrom(data) : {};
+  if (!isObject(data)) return {};
+  const out = codexGeneralFrom(data);
+  if (ctx.project && Array.isArray(data.mcpOff)) {
+    const off = data.mcpOff.filter((n): n is string => typeof n === "string" && SERVER_NAME.test(n));
+    if (off.length) out.mcpOff = [...new Set(off)].sort();
+  }
+  return out;
+}
+
+/** Server names Kitroom writes as a bare or quoted TOML key. */
+export const SERVER_NAME = /^[A-Za-z0-9_.-]{1,100}$/;
+
+function cleanOff(ctx: PathContext, v: unknown): string[] | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v)) throw new Error("mcpOff must be a list");
+  if (v.length && !ctx.project) throw new Error("Turning off a server applies to one project. In the global scope, remove the server instead.");
+  for (const n of v) if (typeof n !== "string" || !SERVER_NAME.test(n)) throw new Error(`"${String(n)}" is not an MCP server name Kitroom can turn off.`);
+  const off = [...new Set(v as string[])].sort();
+  return off.length ? off : undefined;
 }
 
 function cleanModel(v: unknown): string | undefined {
@@ -58,9 +94,12 @@ function cleanModel(v: unknown): string | undefined {
   return model;
 }
 
+/** Stores the values. A missing `mcpOff` keeps the stored list (the Codex settings screen sends only the model). */
 export async function saveCodexGeneral(ctx: PathContext, input: ManagedCodexSettings): Promise<ManagedCodexSettings> {
   const model = cleanModel(input.model);
   const out: ManagedCodexSettings = model ? { model } : {};
+  const off = "mcpOff" in input ? cleanOff(ctx, input.mcpOff) : (await readCodexGeneral(ctx))?.mcpOff;
+  if (off) out.mcpOff = off;
   await writeFileAtomic(codexGeneralPath(ctx), `${JSON.stringify(out, null, 2)}\n`, 0o600);
   return out;
 }
@@ -83,7 +122,7 @@ export async function importCodexGeneral(ctx: PathContext): Promise<ManagedCodex
       throw new Error(`Could not read ${path}: ${(e as Error).message}`);
     }
   }
-  return saveCodexGeneral(ctx, codexGeneralFrom(config));
+  return saveCodexGeneral(ctx, { mcpOff: undefined, ...codexGeneralFrom(config, Boolean(ctx.project)) });
 }
 
 const HEADER = /^\s*\[/;
@@ -169,4 +208,81 @@ export function setCodexModel(text: string | null, model: string | undefined): s
     throw new Error("Kitroom could not change the model in Codex config.toml safely. Change it by hand.");
   }
   return out;
+}
+
+const tomlKey = (name: string) => (/^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name));
+
+/**
+ * config.toml text where the "off" tables (`[mcp_servers.<name>]` with only
+ * `enabled = false`) are exactly `names`: missing ones are added at the end,
+ * others removed. A server the file defines is never touched, so a name it
+ * defines is left as it is. Checked by parsing again, like `setCodexModel`.
+ */
+export function setCodexMcpOff(text: string | null, names: readonly string[]): string {
+  const src = text ?? "";
+  let before: Json;
+  try {
+    before = parseToml(src) as Json;
+  } catch (e) {
+    throw new Error(`Codex config.toml is not valid TOML, so Kitroom will not change it: ${(e as Error).message}`);
+  }
+  const servers = isObject(before.mcp_servers) ? before.mcp_servers : {};
+  const present = new Set(offServersIn(before));
+  const want = names.filter((n) => !(n in servers));
+  const remove = [...present].filter((n) => !names.includes(n));
+  if (!want.length && !remove.length) return src;
+
+  const eol = src.includes("\r\n") ? "\r\n" : "\n";
+  let lines = src.length ? src.split(/\r?\n/) : [];
+  if (lines.length && lines[lines.length - 1] === "") lines.pop();
+
+  if (remove.length) {
+    const headers = new Map(remove.map((n) => [`[mcp_servers.${tomlKey(n)}]`, n]));
+    const out: string[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!;
+      if (headers.has(line.trim())) {
+        let j = i + 1;
+        while (j < lines.length && !/^\s*\[/.test(lines[j]!)) j++;
+        const body = lines.slice(i + 1, j).filter((l) => l.trim() !== "" && !l.trim().startsWith("#"));
+        if (body.length === 1 && /^\s*enabled\s*=\s*false\s*$/.test(body[0]!)) {
+          while (out.length && out[out.length - 1]!.trim() === "") out.pop();
+          if (out.length) out.push("");
+          i = j - 1;
+          continue;
+        }
+      }
+      out.push(line);
+    }
+    while (out.length && out[out.length - 1]!.trim() === "") out.pop();
+    lines = out;
+  }
+  for (const n of want) {
+    if (lines.length) lines.push("");
+    lines.push(`[mcp_servers.${tomlKey(n)}]`, "enabled = false");
+  }
+
+  const out = lines.length ? lines.join(eol) + eol : "";
+  let after: Json;
+  try {
+    after = parseToml(out) as Json;
+  } catch {
+    throw new Error("Kitroom could not turn MCP servers off in Codex config.toml safely. Change it by hand.");
+  }
+  const expected: Json = JSON.parse(JSON.stringify(before));
+  const exServers: Json = isObject(expected.mcp_servers) ? (expected.mcp_servers as Json) : {};
+  for (const n of remove) delete exServers[n];
+  for (const n of want) exServers[n] = { enabled: false };
+  if (Object.keys(exServers).length) expected.mcp_servers = exServers;
+  else delete expected.mcp_servers;
+  if (!isDeepStrictEqual(JSON.parse(JSON.stringify(after)), expected)) {
+    throw new Error("Kitroom could not turn MCP servers off in Codex config.toml safely. Change it by hand.");
+  }
+  return out;
+}
+
+/** Both managed parts of config.toml: the model line, then the "off" tables (project only). */
+export function applyCodexGeneral(ctx: PathContext, text: string | null, g: ManagedCodexSettings): string {
+  const withModel = setCodexModel(text, g.model);
+  return ctx.project ? setCodexMcpOff(text === null && withModel === "" ? null : withModel, g.mcpOff ?? []) : withModel;
 }

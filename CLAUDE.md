@@ -194,6 +194,36 @@
 - 지금 범위에서 Claude Code·Codex가 다음 적용 뒤 갖게 될 에이전트·스킬·규칙·MCP 수와 한쪽에만 있는 항목. Kitroom 항목은 `targets`, 관리 밖은 도구 파일(claude.ai 동기화 스킬·옛 `~/.codex/skills` 제외)
 - 맞추기는 대상 도구만 더한다. 관리 밖 항목은 그 항목만 가져온 뒤(`importAgents/importSkills`의 `only`), 규칙은 `importRule`, MCP는 적용이 목록 전체를 바꾸므로 `importMcp`로 전부 가져온 뒤. 메인은 새 보고서에서 다시 찾아 한쪽에만 있는 항목만 받는다
 
+### 플러그인 보기 (`packages/adapters/claude/plugins.ts`, #5) — 읽기 전용
+- 출처(공식 문서): 플러그인 루트(`~/.claude/plugins` 또는 `$CLAUDE_CODE_PLUGIN_CACHE_DIR`)의 `installed_plugins.json`(설치마다 scope·installPath·version)·`known_marketplaces.json`(source·lastUpdated·autoUpdate), settings.json `enabledPlugins`(user < project < local, 높은 쪽이 이김), 설치 폴더의 `.claude-plugin/plugin.json`과 기본 폴더. 문서가 필드 이름만 주고 파일 모양은 주지 않아 방어적으로 읽는다
+- 구성 요소는 이름만: skills(목록 경로는 기본 폴더에 더함), commands·agents·outputStyles(목록 경로가 기본을 대체, commands 객체는 키), hooks(이벤트 이름)·mcpServers(서버 이름, 명령·env 값은 읽지 않음)는 기본 파일과 합친다. 플러그인 밖으로 나가는 경로는 버림
+- 플러그인 루트 밖의 설치 폴더는 열지 않음(`problem: "outside"`). 마켓플레이스 출처 URL의 사용자 정보·쿼리는 지움. `known_marketplaces_claudeai.json`은 읽지 않음
+- 화면은 한눈에 보기의 "플러그인" 탭(Claude Code가 감지될 때만). 지금 고른 프로젝트 기준으로 읽는다(project·local 설정 포함)
+- 마켓플레이스 목록(`available`)은 `<installLocation>/.claude-plugin/marketplace.json`의 이름·설명만. 플러그인 루트 안이거나 사용자가 추가한 로컬 폴더(`directory` 출처와 같은 경로)일 때만 연다
+
+### 플러그인 바꾸기 (`packages/adapters/claude/plugin-ops.ts`, #6·#7) — 공식 CLI로만
+- Kitroom은 플러그인 파일을 직접 쓰지 않는다. 바꾸기마다 `claude plugin …` 명령 하나(`packages/model/plugin-command.ts`): install·uninstall·enable·disable·update(`--scope user|project|local`), marketplace add·remove·update. 항상 `--json`, `-y`·`--accept-command`는 절대 붙이지 않는다 — 마켓플레이스가 설치 명령을 선언한 플러그인은 CLI가 거부하고 Kitroom은 `/plugin`으로 안내. uninstall은 항상 `--keep-data`(다시 설치하는 되돌리기가 같은 데이터를 씀)
+- 흐름: 계획(명령 그대로·실행 위치(project·local은 프로젝트 폴더)·바뀔 수 있는 파일(그 범위 settings·`installed_plugins.json`·`known_marketplaces.json`)·되돌리기 명령) → 확인 → 그 파일 백업(`~/.kitroom/backups/plugins/<id>/`) → 실행 → 기록(`~/.kitroom/plugins/history.json`, 50개). 계획은 메인이 들고 있고 렌더러는 id로만 실행(인자를 바꿀 수 없음)
+- 되돌리기 = 반대 명령: install↔uninstall, enable↔disable, marketplace add → CLI가 알려 준 이름으로 remove, remove → `known_marketplaces.json`의 원래 출처로 사용자 범위 add(URL에 인증 정보가 있으면 되돌리기 없음). update는 되돌리기 없음(다운그레이드 없음)
+- 입력 검사: 플러그인은 `이름@마켓플레이스`, 출처는 공백·셸 문자 없음(Windows는 .cmd shim이 cmd.exe를 거침)·`-`로 시작 금지·URL 인증 정보 거부
+- Claude Code 세션 안에서도 plugin 명령은 동작함(확인). Claude Code 2.1.346으로 가짜 HOME·로컬 마켓플레이스에서 명령·`--json` 출력·파일 변화를 확인함
+
+### 적용 범위 (`packages/adapters/scope-map.ts`, #8·#9) — 읽기 전용
+- 행 = 스킬·에이전트·MCP(이름), 열 = 전역 + 프로젝트. 프로젝트는 Kitroom이 관리한 적 있는 것(`~/.kitroom/projects/*/project.json`, 프로젝트 범위를 처음 쓸 때 생김) + 지금 고른 것. 폴더가 없으면 숫자만 알림
+- 각 도구의 reader를 범위마다 돌려 global 항목은 전역 열, project·local 항목은 그 프로젝트 열에. 플러그인은 `readClaudePlugins`로 범위마다 켜짐을 풀어(user < project < local, 설치는 user·managed 또는 그 프로젝트) 전역과 다를 때만 프로젝트 열에 `plugin`/`pluginOff`. `enabledPlugins`가 없는 플러그인은 켜진 것으로 보지 않는다(추측하지 않음)
+- 이름만 돌려준다. 화면은 한눈에 보기 "적용 범위" 탭, 프로젝트 하나를 고르면 그 프로젝트에서 실제로 쓰이는 것만
+
+### 프로젝트에서 끄기 (`write/project-off.ts`, #10)
+- 지금 고른 프로젝트에서 전역 스킬·MCP를 끈다. Kitroom 원본만 바꾸고 다음 적용의 미리보기를 탄다. 프로젝트의 공유 파일에 쓰므로 팀에도 적용됨
+- Claude Code(공식 문서): 기존 권한 원본에 deny `Skill(이름)`+`Skill(이름 *)`(둘 다 있어야 끈 것으로 봄), MCP는 `mcp__서버`. 같은 규칙이 allow·ask에 있으면 거부. Claude 자체 스위치(`/mcp` → `~/.claude.json`의 `projects[경로].disabledMcpServers`, `/skills` → `settings.local.json`의 `skillOverrides`)는 Kitroom이 쓰지 않는 파일이라 읽기만(적용 범위 표시)
+- Codex: 프로젝트 `config.toml`의 `[mcp_servers.<이름>] enabled = false`만 있는 표(`codex-general.ts`의 `mcpOff`, 텍스트로 더하고/빼고 다시 파싱해 확인). Codex가 층을 TOML 표 단위로 합쳐서 전역 서버가 꺼진다 — Codex 0.177 실제 실행으로 확인(신뢰한 프로젝트에서만). 이런 표는 서버가 아니므로 reader·`unmanaged-mcp` 경고에서 뺀다. Codex 스킬은 `skills.config`를 사용자 설정에서만 읽어 프로젝트별로 끌 수 없음(소스 확인)
+- 관리 전에는 프로젝트 파일 상태를 보여 주고, 처음 끌 때 권한·Codex 설정을 가져온 뒤 바꾼다. 플러그인 항목(`이름:`)은 대상 아님(플러그인 켜기/끄기로)
+
+### 열린 세션에 알리기 (`packages/model/reload.ts`, #13)
+- CLI에 외부에서 다시 읽으라고 보내는 공식 신호는 없다. Kitroom은 세션에 아무것도 보내지 않고(입력 주입·재시작 없음), 적용 알림에 안내만 붙인다
+- 대상은 Kitroom 실행 창에 열린 CLI(`runningTools`)만. 바뀐 파일을 종류로 나누고(`write/reload-kinds.ts`, `paths.ts` 기준) Claude MCP는 CLI 명령이 있으면 추가
+- Claude Code(공식 문서): settings·hooks·에이전트·단축키는 바로, 스킬은 고친 것은 바로·새 것은 `/reload-skills`, 출력 스타일은 다시 시작. 규칙·MCP는 문서에 없어 `unknown`. Codex는 공식 문서를 확인하지 못해(developers.openai.com 접속 불가) 전부 `unknown` — 확인되면 표를 고친다
+
 ### 도구 비교표 (`packages/model/support.ts`, #34)
 - 한눈에 보기의 "도구 비교" 탭. 기능 × 도구마다 지원 수준(`yes`/`partial`/`no`/`unknown`)과 Kitroom이 하는 일(`write`/`move`/`read`). 확인하지 않은 것은 `unknown`("확인 안 됨")으로 두고 추측하지 않는다
 - `support.test.ts`가 어댑터 `paths.ts`의 위치 종류(규칙·에이전트·스킬·명령·MCP·hooks)와 `WRITABLE_AGENT_TOOLS`·Claude 전용 관리 기능과 맞는지 확인한다. 경로·관리 범위를 바꾸면 표도 같이 고친다
@@ -209,6 +239,12 @@
 - 앱이 스스로 하는 네트워크 요청은 새 버전 확인뿐이다(`main/update.ts`: GitHub `/releases/latest`만, 설정에서 끔). 다른 정보는 보내지 않고 자동 설치하지 않는다. 스모크 테스트 중에는 요청하지 않음
 - 예외: 표준의 git 출처(#28)는 사용자가 버튼을 누를 때만 사용자의 `git`이 그 저장소에 접속한다. 자동 확인·주기적 받아 오기는 하지 않는다
 - 예외: "저장소로 보내기"(#29)는 사용자가 diff를 보고 확인할 때만 사용자의 `git`으로 커밋 하나를 push 한다(사용자의 이름·이메일·인증 그대로, Kitroom은 읽지 않음). force push·병합 없음: 따르는 커밋 이후 브랜치가 움직였으면 거부. 태그는 거부. 보내는 내용은 제안과 같은 묶음(비밀값 `${VAR}`)
+
+### 실행 창 옆 미리보기 (`main/preview.ts`, #15)
+- 이 컴퓨터 주소만 연다(`shared/preview-url.ts`의 `isLocalUrl`: http(s)의 `localhost`·`*.localhost`·`127.0.0.0/8`·`[::1]`, 사용자 정보 있는 URL 거부. 주소창의 `0.0.0.0`은 `localhost`로). 다른 주소는 일반 브라우저가 아니게 하려고 시스템 브라우저로 넘긴다(새 창·이동), 리다이렉트는 막고 알림
+- 메인이 가진 `WebContentsView` 하나를 렌더러가 비워 둔 자리(CSS px × 확대 비율)에 올린다. 렌더러는 자리·주소·동작만 보낸다. 페이지가 없거나 오류일 때·다른 화면·설정 창이 열렸을 때는 뷰를 내린다(네이티브 뷰는 렌더러 위에 그려져 대화상자를 가림)
+- 격리: 메모리 전용 세션(`kitroom-preview`), sandbox·contextIsolation, preload·Node 없음, 권한 요청·확인 모두 거부, 다운로드 취소. 실제 앱에서 외부 링크·`file:` 이동 차단, 위치 권한 거부, `require`/`process` 없음을 확인함
+- 터미널 출력의 로컬 링크는 미리보기로, 그 밖의 링크는 기존대로 브라우저로
 
 ### 실행 창과 빌드
 - 터미널: xterm.js + node-pty. node-pty는 prebuild(macOS arm64·x64, Windows) 사용, Linux는 설치 시 빌드. macOS `spawn-helper` 실행 권한은 루트 `postinstall`(`scripts/fix-node-pty.mjs`)이 복구
